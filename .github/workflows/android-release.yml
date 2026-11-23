@@ -8,6 +8,8 @@ name: Android APK release
 # release se lokálně nebuildí (assembleRelease bez ANDROID_KEYSTORE_PATH selže).
 # Gate: `qes` job pouští kompletní QES sadu (T0–T3, negativní, E2E, app);
 # build na něm závisí, takže APK bez zelených testů nevznikne.
+# Zapstore: po vytvoření GitHub release publikuje `zapstore` job delegovaným
+# klíčem (nsec v secretu ZAPSTORE_DELEGATE_NSEC); viz DEVELOPMENT.md.
 # Keystore se generuje mimo repo (deploy/android-release/, gitignored).
 # ABI: release jen arm64-v8a (telefony) — x86_64 je pro emulátor a testy, viz
 # mobile/app/plugins/withApkSize.js; build bez arm64 na release úkolu spadne.
@@ -160,3 +162,40 @@ jobs:
           fi
           curl -sS -f -X POST "$API/$RELEASE_ID/assets?name=$APK_NAME" \
             -H "$AUTH" -F "attachment=@$APK_NAME"
+
+  zapstore:
+    # Publikuje hotový GitHub release na Zapstore delegovaným klíčem z CI.
+    # Claim (NIP-C1 proof, kind 30509) nese `delegation` tag s npub delegáta,
+    # takže ten smí vydávat release, ale ne měnit vlastníka appky. Proto
+    # --skip-app-event: kind 32267 zůstává pod hlavním klíčem a delegate
+    # nesmí vytvořit druhou appku. Release se k appce váže přes `i` tag.
+    # Jen GitHub: zapstore.yaml míří na GitHub releases a token z Gitea
+    # Actions na github.com neplatí.
+    needs: build
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nainstalovat zsp
+        env:
+          ZSP_VERSION: 2.0.1
+          ZSP_SHA256: 1ef5373f8ecd9ba63d2c3fab98abb0d31b2244a2aac31b3749fb205c7d5f5b38
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/zsp" \
+            "https://github.com/zapstore/zsp/releases/download/v${ZSP_VERSION}/zsp-${ZSP_VERSION}-linux-amd64"
+          printf '%s  %s\n' "$ZSP_SHA256" "$RUNNER_TEMP/zsp" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/zsp"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/zsp" -v
+
+      - name: Publikovat na Zapstore
+        env:
+          SIGN_WITH: ${{ secrets.ZAPSTORE_DELEGATE_NSEC }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$SIGN_WITH" ]; then
+            echo "Chybí secret ZAPSTORE_DELEGATE_NSEC (nsec delegovaného klíče)." >&2
+            exit 1
+          fi
+          zsp publish --skip-app-event -q

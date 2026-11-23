@@ -67,7 +67,8 @@ Pro jeden remote použij `git push origin` / `git push github` přímo.
 
 - `.github/workflows/qes.yml` — push `main`/PR: F2; schedule/dispatch: F3;
   `workflow_call full: true` (release): F3.
-- `.github/workflows/android-release.yml` — tag `v*`; `qes` job pouští F3, `build` na něm závisí.
+- `.github/workflows/android-release.yml` — tag `v*`; `qes` job pouští F3, `build` na něm závisí;
+  `zapstore` job pak publikuje release delegovaným klíčem (jen na GitHubu).
 - Reporty se ukládají jako artefakty (14 dní), ne do gitu.
 - Fork se checkoutuje na pin, ne na head větve.
 
@@ -118,12 +119,27 @@ Vytváří se jen wizardem, protože potřebuje klíč release keystore:
 
 ```bash
 zsp                     # wizard: APK → Prove it's yours → Publish
-zsp publish             # další release (proof už je aktivní)
+zsp publish             # ruční release z hlavního klíče (i metadata appky)
 ```
 
-Wizard si heslo ke keystore bere z `KEYSTORE_PASSWORD` v `.env` (mode 600, gitignored);
-po publikaci ho zase vymaž. Nové GitHub releases publikuje Zapstore sám (indexer), takže
-po vydání stačí pushnout tag. Kdyby relay vrátil `publisher is not allowed`, patří npub
+Nové releases publikuje CI **delegovaným klíčem**. Claim nese `delegation` tag s jeho npub:
+delegát smí vydávat release, ale nemůže změnit vlastníka appky ani její metadata. Workflow
+[android-release.yml](.github/workflows/android-release.yml) po vytvoření GitHub release
+spustí `zsp publish --skip-app-event -q`; běží jen na GitHubu, protože `zapstore.yaml`
+míří na GitHub releases a token z Gitea Actions na github.com neplatí. Delegovaný nsec je
+v secretu `ZAPSTORE_DELEGATE_NSEC`. Delegation do proofu zapisuje wizard hlavním klíčem:
+
+```bash
+KEYSTORE_PASSWORD="$(sed -n 's/^storePassword=//p' signing/keystore.properties)" zsp
+# Enter (APK ze zapstore.yaml) → CI/CD publishing (advanced) → npub delegáta → signing/release.p12
+```
+
+Rotace delegáta = znovu wizard s novým npub (nový proof nahradí starý). `zsp check` ukáže,
+jestli proof delegáta obsahuje a jestli smí publikovat. Metadata appky delegát nemění: ty
+jdou z hlavního klíče (`zsp publish`, nebo *Edit listing* na zapstore.dev).
+
+Wizard si heslo ke keystore bere z `KEYSTORE_PASSWORD` v ENV nebo `.env` (mode 600, gitignored);
+po publikaci ho zase vymaž. Kdyby relay vrátil `publisher is not allowed`, patří npub
 `zapstore.yaml` do whitelistu (issue v [zapstore/zapstore](https://github.com/zapstore/zapstore)).
 
 Media (ikona, screenshoty) jde na Blossom server z `BLOSSOM_URL`; default zsp je

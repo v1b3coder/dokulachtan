@@ -1,6 +1,7 @@
 vendor/docuseal/
 .venv/
 test/out/
+signing/
 
 # Lokální secrets a privátní testovací PKI — nikdy do gitu
 .env
