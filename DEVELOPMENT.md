@@ -123,9 +123,9 @@ zsp publish             # ruční release z hlavního klíče (i metadata appky)
 ```
 
 Nové releases publikuje CI **delegovaným klíčem**. Claim nese `delegation` tag s jeho npub:
-delegát smí vydávat release, ale nemůže změnit vlastníka appky ani její metadata. Workflow
+delegát smí vydávat release, ale vlastníka appky drží claim. Workflow
 [android-release.yml](.github/workflows/android-release.yml) po vytvoření GitHub release
-spustí `zsp publish --skip-app-event -q`; běží jen na GitHubu, protože `zapstore.yaml`
+spustí `zsp publish -q`; běží jen na GitHubu, protože `zapstore.yaml`
 míří na GitHub releases a token z Gitea Actions na github.com neplatí. Delegovaný nsec je
 v secretu `ZAPSTORE_DELEGATE_NSEC`. Delegation do proofu zapisuje wizard hlavním klíčem:
 
@@ -134,9 +134,13 @@ KEYSTORE_PASSWORD="$(sed -n 's/^storePassword=//p' signing/keystore.properties)"
 # Enter (APK ze zapstore.yaml) → CI/CD publishing (advanced) → npub delegáta → signing/release.p12
 ```
 
+Relay povýší release jen s kind 32267 od stejného klíče, takže první publish z CI vytvoří
+app event pod delegátem a vlastníkův app event nahradí. Developer, trust a zapy zůstávají
+na hlavním klíči z claimu — `zsp check` i zapstore.dev ukazují hlavní npub. Metadata jdou
+ze `zapstore.yaml` a delegát je publikuje, když se změní.
+
 Rotace delegáta = znovu wizard s novým npub (nový proof nahradí starý). `zsp check` ukáže,
-jestli proof delegáta obsahuje a jestli smí publikovat. Metadata appky delegát nemění: ty
-jdou z hlavního klíče (`zsp publish`, nebo *Edit listing* na zapstore.dev).
+jestli proof delegáta obsahuje a jestli smí publikovat.
 
 Wizard si heslo ke keystore bere z `KEYSTORE_PASSWORD` v ENV nebo `.env` (mode 600, gitignored);
 po publikaci ho zase vymaž. Kdyby relay vrátil `publisher is not allowed`, patří npub

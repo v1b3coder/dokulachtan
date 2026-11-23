@@ -165,10 +165,10 @@ jobs:
 
   zapstore:
     # Publikuje hotový GitHub release na Zapstore delegovaným klíčem z CI.
-    # Claim (NIP-C1 proof, kind 30509) nese `delegation` tag s npub delegáta,
-    # takže ten smí vydávat release, ale ne měnit vlastníka appky. Proto
-    # --skip-app-event: kind 32267 zůstává pod hlavním klíčem a delegate
-    # nesmí vytvořit druhou appku. Release se k appce váže přes `i` tag.
+    # Claim (NIP-C1 proof, kind 30509) nese `delegation` tag s npub delegáta.
+    # Relay povýší release jen s kind 32267 od stejného podepisujícího klíče,
+    # takže delegate publikuje i app event. Vlastníka appky, trust a zapy drží
+    # claim, ne app event (zapstore.dev i klient ukazují hlavní npub).
     # Jen GitHub: zapstore.yaml míří na GitHub releases a token z Gitea
     # Actions na github.com neplatí.
     needs: build
@@ -198,4 +198,4 @@ jobs:
             echo "Chybí secret ZAPSTORE_DELEGATE_NSEC (nsec delegovaného klíče)." >&2
             exit 1
           fi
-          zsp publish --skip-app-event -q
+          zsp publish -q
