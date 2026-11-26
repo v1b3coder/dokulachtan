@@ -1,4 +1,4 @@
-# Docasny diagnosticky workflow: proc je /var/run/docker.sock nepristupny.
+# Docasny diagnosticky workflow: socket, SELinux, nested podman.
 name: CI probe
 
 on:
@@ -9,28 +9,39 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Socket
         run: |
-          echo '--- mounts'; grep -E 'docker.sock|podman|/run ' /proc/self/mountinfo | head -20
-          echo '--- findmnt'; findmnt -no TARGET,SOURCE,FSTYPE,OPTIONS /var/run/docker.sock 2>&1
-          echo '--- stat'; stat -c '%A %U:%G %n' /var/run /run /var/run/docker.sock 2>&1
-          echo '--- lsZ'; ls -lZ /var/run/docker.sock /run 2>&1 | head -10
-          echo '--- sockets under /run'; find /run /var/run -maxdepth 3 -type s 2>/dev/null | head -20
+          set +e
+          echo '--- mounts'; grep -E 'docker.sock|/run ' /proc/self/mountinfo | head -10
+          echo '--- stat'; stat -c '%A %F %U:%G %n' /run /run/docker.sock 2>&1
+          echo '--- ls'; ls -la /run 2>&1 | head -20
+          echo '--- lsZ'; ls -lZ /run 2>&1 | head -10
+          echo '--- sockets'; find /run -maxdepth 2 -type s 2>/dev/null | head
+          echo '--- write test'; touch /run/probe-write && echo run-writable || echo run-ro
       - name: SELinux
         run: |
-          getenforce 2>&1; cat /sys/fs/selinux/enforce 2>&1; id -Z 2>&1
+          set +e
+          getenforce; cat /sys/fs/selinux/enforce; id -Z; cat /proc/self/attr/current
           ls -lZ /var/lib/containers 2>&1 | head -3
-          cat /proc/self/attr/current 2>&1
-      - name: Docker API tests
+          cat /sys/kernel/security/lsm 2>&1
+      - name: Docker API
         run: |
           set +e
-          echo '--- curl'; timeout 10 curl -sS --unix-socket /var/run/docker.sock http://localhost/version; echo "rc=$?"
-          echo '--- docker version'; timeout 10 docker -H unix:///var/run/docker.sock version 2>&1 | head -20; echo "rc=$?"
-          echo '--- docker run'; timeout 60 docker run --rm hello-world 2>&1 | head -10; echo "rc=$?"
-      - name: Apt podman
+          timeout 10 curl -sS --unix-socket /run/docker.sock http://localhost/version; echo "curl rc=$?"
+          timeout 10 docker version 2>&1 | tail -5; echo "docker rc=$?"
+          DOCKER_HOST=unix:///run/docker.sock timeout 30 docker run --rm hello-world 2>&1 | head -5; echo "run rc=$?"
+      - name: Nested podman
         run: |
           set +e
-          apt-get update -qq >/dev/null 2>&1; echo "update rc=$?"
-          apt-cache policy podman 2>&1 | head -5
+          apt-get update -qq >/dev/null 2>&1
+          apt-get install -y -qq podman uidmap slirp4netns fuse-overlayfs >/dev/null 2>&1; echo "install rc=$?"
+          podman --version
+          podman info 2>&1 | head -25
+          timeout 120 podman run --rm docker.io/hello-world 2>&1 | tail -10; echo "podman run rc=$?"
+      - name: Nested podman rootless
+        run: |
+          set +e
+          useradd -m probe 2>&1
+          su probe -c 'cd ~ && podman run --rm docker.io/hello-world 2>&1 | tail -6'; echo "rootless rc=$?"
