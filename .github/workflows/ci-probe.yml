@@ -1,4 +1,4 @@
-# Docasny diagnosticky workflow: socket, SELinux, nested podman.
+# Docasny diagnosticky workflow: jde uvnitr job containeru spustit nested podman?
 name: CI probe
 
 on:
@@ -9,39 +9,37 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: Socket
+      - name: Namespaces
         run: |
           set +e
-          echo '--- mounts'; grep -E 'docker.sock|/run ' /proc/self/mountinfo | head -10
-          echo '--- stat'; stat -c '%A %F %U:%G %n' /run /run/docker.sock 2>&1
-          echo '--- ls'; ls -la /run 2>&1 | head -20
-          echo '--- lsZ'; ls -lZ /run 2>&1 | head -10
-          echo '--- sockets'; find /run -maxdepth 2 -type s 2>/dev/null | head
-          echo '--- write test'; touch /run/probe-write && echo run-writable || echo run-ro
-      - name: SELinux
+          echo "userns+mountns:"; unshare -Urm true && echo OK || echo FAIL
+          echo "userns+pid:"; unshare -Urp --fork true && echo OK || echo FAIL
+          echo "cgroup:"; cat /sys/fs/cgroup/cgroup.controllers 2>&1; ls /sys/fs/cgroup 2>&1 | head -5
+          echo "subuid:"; cat /etc/subuid /etc/subgid 2>&1 | head -4
+          exit 0
+      - name: Install podman
         run: |
           set +e
-          getenforce; cat /sys/fs/selinux/enforce; id -Z; cat /proc/self/attr/current
-          ls -lZ /var/lib/containers 2>&1 | head -3
-          cat /sys/kernel/security/lsm 2>&1
-      - name: Docker API
-        run: |
-          set +e
-          timeout 10 curl -sS --unix-socket /run/docker.sock http://localhost/version; echo "curl rc=$?"
-          timeout 10 docker version 2>&1 | tail -5; echo "docker rc=$?"
-          DOCKER_HOST=unix:///run/docker.sock timeout 30 docker run --rm hello-world 2>&1 | head -5; echo "run rc=$?"
-      - name: Nested podman
-        run: |
-          set +e
-          apt-get update -qq >/dev/null 2>&1
-          apt-get install -y -qq podman uidmap slirp4netns fuse-overlayfs >/dev/null 2>&1; echo "install rc=$?"
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/tmp/apt.log 2>&1; echo "update rc=$?"
+          apt-get install -y -qq podman uidmap slirp4netns fuse-overlayfs >>/tmp/apt.log 2>&1; echo "install rc=$?"
+          tail -3 /tmp/apt.log
           podman --version
-          podman info 2>&1 | head -25
-          timeout 120 podman run --rm docker.io/hello-world 2>&1 | tail -10; echo "podman run rc=$?"
-      - name: Nested podman rootless
+          exit 0
+      - name: Rootful podman in container
         run: |
           set +e
-          useradd -m probe 2>&1
-          su probe -c 'cd ~ && podman run --rm docker.io/hello-world 2>&1 | tail -6'; echo "rootless rc=$?"
+          podman info --format '{{.Store.GraphDriverName}} {{.Host.Security.Rootless}}' 2>&1 | head -5
+          timeout 180 podman run --rm docker.io/hello-world 2>&1 | tail -12; echo "run rc=$?"
+          exit 0
+      - name: Rootless podman in container
+        run: |
+          set +e
+          id probe >/dev/null 2>&1 || useradd -m probe
+          echo 'probe:100000:65536' > /etc/subuid; echo 'probe:100000:65536' > /etc/subgid
+          su probe -c 'cd ~ && podman info --format "{{.Store.GraphDriverName}} rootless={{.Host.Security.Rootless}}" 2>&1 | head -5'
+          su probe -c 'cd ~ && timeout 180 podman run --rm docker.io/hello-world 2>&1 | tail -12'; echo "rootless run rc=$?"
+          su probe -c 'cd ~ && printf "FROM docker.io/alpine\nRUN echo hi > /x\n" > /tmp/Containerfile && timeout 180 podman build -t probe-img -f /tmp/Containerfile /tmp 2>&1 | tail -6'; echo "rootless build rc=$?"
+          exit 0
