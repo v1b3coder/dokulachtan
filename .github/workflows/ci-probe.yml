@@ -1,4 +1,5 @@
-# Docasny diagnosticky workflow: jde uvnitr job containeru spustit nested podman?
+# Docasny diagnosticky workflow: jake schema maji labely runneru (host vs docker)
+# a funguje `vars` kontext v runs-on?
 name: CI probe
 
 on:
@@ -7,39 +8,43 @@ on:
   workflow_dispatch:
 
 jobs:
-  probe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  host_fedora:
+    runs-on: fedora-45
+    timeout-minutes: 10
     steps:
-      - name: Namespaces
+      - name: Kde běžím
         run: |
           set +e
-          echo "userns+mountns:"; unshare -Urm true && echo OK || echo FAIL
-          echo "userns+pid:"; unshare -Urp --fork true && echo OK || echo FAIL
-          echo "cgroup:"; cat /sys/fs/cgroup/cgroup.controllers 2>&1; ls /sys/fs/cgroup 2>&1 | head -5
-          echo "subuid:"; cat /etc/subuid /etc/subgid 2>&1 | head -4
+          echo "hostname=$(hostname) id=$(id -un)"; cat /etc/os-release | head -2
+          ls -la /.dockerenv /run/.containerenv 2>&1 | head -3
+          echo "podman=$(command -v podman) node=$(command -v node) python3=$(command -v python3)"
+          podman --version; podman info --format '{{.Host.Security.Rootless}} {{.Store.GraphDriverName}}' 2>&1 | head -3
+          timeout 120 podman run --rm docker.io/hello-world 2>&1 | tail -4
+          echo "workspace=$PWD"; ls | head -5
           exit 0
-      - name: Install podman
+
+  host_linux:
+    runs-on: linux
+    timeout-minutes: 10
+    steps:
+      - name: Kde běžím
         run: |
           set +e
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update -qq >/tmp/apt.log 2>&1; echo "update rc=$?"
-          apt-get install -y -qq podman uidmap slirp4netns fuse-overlayfs >>/tmp/apt.log 2>&1; echo "install rc=$?"
-          tail -3 /tmp/apt.log
-          podman --version
+          echo "hostname=$(hostname) id=$(id -un)"; cat /etc/os-release | head -2
+          ls -la /.dockerenv /run/.containerenv 2>&1 | head -3
+          echo "podman=$(command -v podman)"
+          podman --version 2>&1
           exit 0
-      - name: Rootful podman in container
+
+  var_label:
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - name: Kde běžím
         run: |
           set +e
-          podman info --format '{{.Store.GraphDriverName}} {{.Host.Security.Rootless}}' 2>&1 | head -5
-          timeout 180 podman run --rm docker.io/hello-world 2>&1 | tail -12; echo "run rc=$?"
-          exit 0
-      - name: Rootless podman in container
-        run: |
-          set +e
-          id probe >/dev/null 2>&1 || useradd -m probe
-          echo 'probe:100000:65536' > /etc/subuid; echo 'probe:100000:65536' > /etc/subgid
-          su probe -c 'cd ~ && podman info --format "{{.Store.GraphDriverName}} rootless={{.Host.Security.Rootless}}" 2>&1 | head -5'
-          su probe -c 'cd ~ && timeout 180 podman run --rm docker.io/hello-world 2>&1 | tail -12'; echo "rootless run rc=$?"
-          su probe -c 'cd ~ && printf "FROM docker.io/alpine\nRUN echo hi > /x\n" > /tmp/Containerfile && timeout 180 podman build -t probe-img -f /tmp/Containerfile /tmp 2>&1 | tail -6'; echo "rootless build rc=$?"
+          echo "vars.CI_RUNNER_LABEL=[${{ vars.CI_RUNNER_LABEL }}]"
+          echo "hostname=$(hostname)"; cat /etc/os-release | head -2
+          ls -la /.dockerenv /run/.containerenv 2>&1 | head -3
+          echo "podman=$(command -v podman)"
           exit 0
