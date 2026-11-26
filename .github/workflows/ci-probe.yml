@@ -1,4 +1,4 @@
-# Docasny diagnosticky workflow: inventura host-mode runneru (Fedora 45).
+# Docasny diagnosticky workflow: inventura host-mode runneru bez JS akci.
 name: CI probe
 
 on:
@@ -11,32 +11,32 @@ jobs:
     runs-on: linux
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
       - name: Inventura
         run: |
           set +e
           echo "== system"; hostname; id; getenforce 2>&1; nproc; free -h | head -2; df -h / /tmp | tail -2
           echo "== nastroje"
-          for c in git make tar curl jq python3 pip3 node npm yarn ruby java dnf sudo podman buildah skopeo openssl qpdf pdfsig pdftotext chromium chromium-browser google-chrome unzip bsdtar; do
+          for c in git make tar gzip curl jq python3 pip3 node npm yarn ruby java dnf sudo podman buildah skopeo openssl qpdf pdfsig pdftotext chromium chromium-browser unzip; do
             printf '%-18s %s\n' "$c" "$(command -v "$c" || echo MISSING)"
           done
+          echo "== toolcache"; ls /opt/acttoolcache 2>&1 | head; ls /opt/hostedtoolcache 2>&1 | head -3
           echo "== podman"
-          podman info --format '{{.Host.Security.Rootless}} | {{.Store.GraphDriverName}} | {{.Host.CgroupManager}} | {{.Host.EventLogger}}' 2>&1
+          podman info --format '{{.Host.Security.Rootless}} | {{.Store.GraphDriverName}} | {{.Host.CgroupManager}}' 2>&1
           timeout 180 podman run --rm docker.io/library/hello-world 2>&1 | tail -3
           printf 'FROM docker.io/library/alpine\nRUN echo probe > /probe\n' > /tmp/Containerfile
           timeout 300 podman build -q -t ci-probe -f /tmp/Containerfile /tmp 2>&1 | tail -3
           echo "== venv"
-          python3 -m venv /tmp/probe-venv 2>&1 | tail -3; echo "venv rc=$?"
+          python3 -V; python3 -m venv /tmp/probe-venv 2>&1 | tail -3; echo "venv rc=$?"
           /tmp/probe-venv/bin/pip --version 2>&1
-          /tmp/probe-venv/bin/pip install -q pyhanko 2>&1 | tail -3; echo "pip install rc=$?"
           echo "== sit"
-          curl -sS -o /dev/null -w 'docker:%{http_code} ' https://registry-1.docker.io/v2/ ; curl -sS -o /dev/null -w 'pypi:%{http_code} ' https://pypi.org/simple/ ; echo
-          echo "HOME=$HOME PWD=$PWD"; ls -la | head -5
+          curl -sS -o /dev/null -w 'docker:%{http_code} ' https://registry-1.docker.io/v2/; curl -sS -o /dev/null -w 'pypi:%{http_code} ' https://pypi.org/simple/; curl -sS -o /dev/null -w 'gitea:%{http_code}' https://gitea.slush.cz/api/v1/version; echo
+          echo "HOME=$HOME PWD=$PWD PATH=$PATH"; ls -la | head -5
           exit 0
       - name: Podman bind mount
         run: |
           set +e
           echo hello > /tmp/probe.txt
           podman run --rm -v /tmp:/host:ro docker.io/library/alpine cat /host/probe.txt 2>&1 | tail -2
-          podman run --rm -v "$PWD:/repo:ro" docker.io/library/alpine ls /repo | head -3
+          mkdir -p probe-ws && echo x > probe-ws/x.txt
+          podman run --rm -v "$PWD/probe-ws:/ws:ro" docker.io/library/alpine cat /ws/x.txt 2>&1 | tail -2
           exit 0
