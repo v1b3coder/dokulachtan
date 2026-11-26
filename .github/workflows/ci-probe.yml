@@ -1,5 +1,4 @@
-# Docasny diagnosticky workflow pro Gitea runner: zjisti, co job container umi
-# (container runtime, sockety, capability, toolchain). Smaze se po analyze.
+# Docasny diagnosticky workflow: proc je /var/run/docker.sock nepristupny.
 name: CI probe
 
 on:
@@ -12,32 +11,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: OS
+      - name: Socket
         run: |
-          id; uname -a; cat /etc/os-release; nproc; free -h; df -h / /tmp | head -5
-      - name: Toolchain
+          echo '--- mounts'; grep -E 'docker.sock|podman|/run ' /proc/self/mountinfo | head -20
+          echo '--- findmnt'; findmnt -no TARGET,SOURCE,FSTYPE,OPTIONS /var/run/docker.sock 2>&1
+          echo '--- stat'; stat -c '%A %U:%G %n' /var/run /run /var/run/docker.sock 2>&1
+          echo '--- lsZ'; ls -lZ /var/run/docker.sock /run 2>&1 | head -10
+          echo '--- sockets under /run'; find /run /var/run -maxdepth 3 -type s 2>/dev/null | head -20
+      - name: SELinux
         run: |
-          for c in podman docker buildah skopeo nerdctl crun runc conmon newuidmap slirp4netns fuse-overlayfs sudo apt-get jq ruby node npm yarn python3 pip3 java git gh; do
-            printf '%-16s %s\n' "$c" "$(command -v "$c" || echo MISSING)"
-          done
-      - name: Sockets
+          getenforce 2>&1; cat /sys/fs/selinux/enforce 2>&1; id -Z 2>&1
+          ls -lZ /var/lib/containers 2>&1 | head -3
+          cat /proc/self/attr/current 2>&1
+      - name: Docker API tests
         run: |
-          ls -l /var/run/docker.sock /run/podman/podman.sock /run/user/*/podman/podman.sock /var/run/podman 2>&1 | head -20
-          echo '--- docker info'; docker info 2>&1 | head -15
-          echo '--- podman info'; podman info 2>&1 | head -15
-      - name: Caps and namespaces
+          set +e
+          echo '--- curl'; timeout 10 curl -sS --unix-socket /var/run/docker.sock http://localhost/version; echo "rc=$?"
+          echo '--- docker version'; timeout 10 docker -H unix:///var/run/docker.sock version 2>&1 | head -20; echo "rc=$?"
+          echo '--- docker run'; timeout 60 docker run --rm hello-world 2>&1 | head -10; echo "rc=$?"
+      - name: Apt podman
         run: |
-          grep -E 'CapInh|CapPrm|CapEff|CapBnd|Seccomp|NoNewPrivs' /proc/self/status
-          (capsh --decode="$(awk '/CapEff/ {print $2}' /proc/self/status)" 2>&1 || true)
-          echo "max_user_namespaces=$(cat /proc/sys/user/max_user_namespaces 2>&1)"
-          unshare -Ur true && echo userns-ok || echo userns-fail
-          unshare -m true && echo mountns-ok || echo mountns-fail
-          mount | grep -E ' / | /tmp | /workspace' | head -5
-      - name: Env
-        run: env | grep -viE 'token|secret|pass' | sort
-      - name: Network
-        run: |
-          curl -sS -o /dev/null -w 'docker-registry:%{http_code}\n' https://registry-1.docker.io/v2/ || true
-          curl -sS -o /dev/null -w 'gitea:%{http_code}\n' https://gitea.slush.cz/api/v1/version || true
-          curl -sS -o /dev/null -w 'apt:%{http_code}\n' http://archive.ubuntu.com/ubuntu/dists/noble/Release || true
-          getent hosts host.docker.internal registry 2>&1 | head -5
+          set +e
+          apt-get update -qq >/dev/null 2>&1; echo "update rc=$?"
+          apt-cache policy podman 2>&1 | head -5
