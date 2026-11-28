@@ -1,7 +1,8 @@
 # SPEC.md — detailní specifikace dokulachtan (v1.5)
 
 Datum: 2026-10-15
-Revize: 2026-10-17 — vícenásobné digitální podpisy (firemní podpisy): § 4.6, § 7.1, § 7.6, § 7.7, § 15;
+Revize: 2026-11-28 — míchání typů podpisů (§ 4.1, § 4.6, § 7.7);
+2026-10-17 — vícenásobné digitální podpisy (firemní podpisy): § 4.6, § 7.1, § 7.6, § 7.7, § 15;
 zapisuje do DESIGN.md (rozhodnutí #14) a ruší původní omezení „jen jeden podepisující“ z § 4.1.
 Oprava 2026-10-17: stejná osoba může podepsat víc polí (§ 4.6 — vlastní session má přednost),
 jinak se druhý podpis zahodil; přehled podpisu se v poli zobrazuje místo `qes:<id>` (§ 13, § 14).

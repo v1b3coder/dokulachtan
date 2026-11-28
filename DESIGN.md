@@ -1,7 +1,8 @@
 # DESIGN.md — aplikační design dokulachtan
 
 Datum: 2026-10-15
-Revize: 2026-11-01 — závazná rozhodnutí, trust stores, ověření PDF, identita z pečeti, architektura forku;
+Revize: 2026-11-28 — míchání typů podpisů (kreslené první, AdES/QES po nich);
+2026-11-01 — závazná rozhodnutí, trust stores, ověření PDF, identita z pečeti, architektura forku;
 2026-10-31 — pečeť nese identitu z certifikátu; 2026-10-29 — TOFU a zrušení Android App Links;
 2026-10-22 — sdílení PDF do appky a ověření PDF; 2026-10-18 — přímý podpis PDF.
 
