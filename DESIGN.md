@@ -162,15 +162,17 @@ Account
   běžící submission a přes API ji nelze po startu snížit.
 - **Builder dnes nabízí jen AdES**: QES položka zůstává v datech a v menu disabled s vysvětlením, dokud
   nebude reálná čtečka; QES v appce je dnes nedosažitelné (§ 6).
-- **Firemní podpisy (potvrzeno 2026-10-17):** dokument podepisuje **více stakeholderů** (jednatel,
-  finanční ředitel, HR, …) a výsledek musí být digitálně podepsaný **všemi**. Každý signer má vlastní
-  pole `qes` a vlastní certifikát; podpisy jdou **striktně po sobě** a řetězí se inkrementálně
-  (PAdES multi-signature). Každý podpis zůstává INTACT, `combined_document` je poslední revize.
+- **Firemní podpisy (potvrzeno 2026-10-17, upraveno 2026-11-28):** dokument podepisuje **více stakeholderů**
+  (jednatel, finanční ředitel, HR, …), každý **svým typem podpisu**: kreslený (`signature`), AdES nebo QES
+  (pole `qes` s `preferences.level`). **Kreslené podpisy jdou první**, digitální po nich; digitální podpisy
+  se řetězí inkrementálně (PAdES multi-signature), každý zůstává INTACT a `combined_document` je poslední
+  revize. Typ podpisu určuje odesílatel v šabloně, ne podepisující při podpisu.
 - **Stejná osoba ve víc rolích:** jedna osoba může mít víc polí `qes` (třeba podepisuje jako
   jednatel i jako člen představenstva); její další podpis se řetězí na **její vlastní** předchozí revizi,
   ne na revizi jiného podepisujícího — žádný podpis se nezahodí.
 - **Stejný signer může mít `qes` i `signature` pole**; QES krok jde nakonec, takže QES podpis kryje
-  i vykreslený podpis. **Různí signeři QES a non-QES míchat nemohou** (v1.5 omezení níže).
+  i vykreslený podpis. **Různí signeři mohou míchat typy**, ale kreslené podpisy musí být **před**
+  digitálními: kreslení po PAdES revizi by vyžadovalo přestavbu PDF a podpis by zneplatnilo.
 - **Interní `qes:<id>` se uživateli nikdy neukazuje**; v poli dokumentu i v kartě podepisujícího
   je přehled podpisu (kdo, čím, kdy, platnost, pečeť) a plná metadata jsou v auditu.
 - **Na jednu submission je nejvýš jedna aktivní podpisová revize**; další se vytvoří až po dokončení
@@ -328,8 +330,8 @@ jako **nová inkrementální revize** — žádná přestavba stránek, žádný
 `QesSession`, vlastní token i vlastní `documents` (revize v okamžiku jeho podpisu).
 
 **Invarianty:** na jednu submission je nejvýš jedna aktivní revize; pořadí vynucuje server, appka
-nezobrazuje zámek. Stejný signer může mít `qes` i `signature` pole; různí signeři QES a non-QES
-míchat nemohou (v1.5).
+nezobrazuje zámek. Stejný signer může mít `qes` i `signature` pole. Různí signeři mohou míchat typy;
+kreslené podpisy jdou před digitálními, AdES a QES se mezi digitálními mohou střídat.
 
 ### Přímý podpis PDF (mimo DocuSeal submission, v1.6)
 
@@ -803,7 +805,7 @@ Všechny níže uvedené body jsou rozhodnuté ve SPEC.md (potvrzeno 2026-10-15)
 | 11 | Pečeť DocuSealu u QES | **ano, inkrementálně po podpisu appky** | SPEC § 7.6 |
 | 12 | Heslo k PKCS#12 při podpisu | **ne** — jen při importu; klíčový materiál se ihned přešifruje, při podpisu jen biometrie | SPEC § 9.5 |
 | 13 | Volba podepisujícího (klíč vs. čip) | **automaticky lokálně**: dle `level_required` (QES → čtečka, AdES → klíč → čtečka → wizard S10), bez ptaní | SPEC § 9.8 |
-| 14 | Více digitálních podpisů (firemní podpisy) | **řetězení PAdES revizí**: všichni non-viewer signeři mají pole `qes`, striktní pořadí, TBS dalšího = finální PDF předchozího; každý signer vlastní session i dokument | SPEC § 4.6, § 7.11 |
+| 14 | Více digitálních podpisů (firemní podpisy) | **řetězení PAdES revizí**: kreslené podpisy první, pak AdES/QES v striktním pořadí; TBS dalšího digitálního = finální PDF předchozího, první digitální navazuje na výsledek posledního kresleného; každý digitální signer vlastní session i dokument | SPEC § 4.6, § 7.11 |
 | 15 | Přímý podpis PDF (mimo submission) | **nativní tok DocuSealu**: `POST /api/qes/documents` založí šablonu s polem `qes`, appka klepnutím umístí pečeť a spustí obřad; finální PDF je v účtu (Documents, „Direct signing“) ke stažení/sdílení; server vidí PDF, klíč ne | SPEC § 4.8, § 5.8, § 9.9 |
 | 16 | Offline core (přímý podpis bez serveru) | **mimo v1**: appka má rozhraní `SessionSource`, takže jde doplnit později bez změny obřadu; cena je ~2000–3500 řádků TS | docs/15 § 2 (D12) |
 | 17 | Trust stores pro podpis a ověření | **oddělené**: signing = PostSignum (6 certů); verification = české vydávající CA (anchory, ne rooty; expired intermediates záměrně). Řetěz z klienta je nedůvěryhodný. | SPEC § 7.5, docs/10 |
@@ -822,9 +824,10 @@ Všechny níže uvedené body jsou rozhodnuté ve SPEC.md (potvrzeno 2026-10-15)
 | 30 | Build identity | produkce `cz.dokulachtan.signer`, debug `.debug`, test `.test`; data oddělená; release klíč jen CI/password manager; veřejná APK stránka zrušena | docs/10 |
 | 31 | Architektura forku | tenká vrstva patchů; docs v parent repu; pin = HEAD forku; týdenní rebase; žádná duplikace upstreamu; hook `nil`/`super`; explicit seam; contract testy; AGPL-3.0 | docs/08 |
 
-**Omezení v1.5:** všichni non-viewer signeři šablony s polem `qes` musí mít pole `qes`
-(různí signeři nemohou míchat QES a kreslený podpis; stejný signer může mít `qes` i `signature`,
-QES krok jde nakonec, takže podpis kryje i kreslený podpis) a podepisuje se striktně po sobě (SPEC § 4.1).
+**Omezení pořadí:** kreslené (non-QES) podpisy musí být v pořadí **před** všemi AdES/QES podpisy;
+šablona, kde non-QES signer následuje po QES signerovi, se neuloží (`qes_signers_must_be_last`).
+Uvnitř digitální části se AdES a QES mohou libovolně střídat, úroveň je per-field. Důvod: kreslený podpis
+po PAdES revizi by vyžadoval přestavbu stránek a předchozí podpis by zneplatnil.
 
 ## 13. Mimo rozsah
 

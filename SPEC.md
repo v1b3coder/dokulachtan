@@ -32,7 +32,7 @@ Konvence: **MUSÍ** = povinné v v1, **MĚL BY** = doporučené, **NESMÍ** = za
 | 6 | Pečeť DocuSealu inkrementálně **nad** podpisem appky | viz § 7.6 |
 | 7 | Validace výsledku (Pdfium interně, pyHanko/pdfsig v testech) | viz § 15 |
 | 8 | Audit: QES záznam v audit trail + vlastní data v DB | viz § 13 |
-| 9 | **Více podepisujících** (firemní podpisy): řetězení PAdES revizí, každý signer vlastní `QesSession` | § 4.6, § 7.11 |
+| 9 | **Více podepisujících** (firemní podpisy): kreslené podpisy první, AdES/QES se řetězí jako PAdES revize, každý digitální signer vlastní `QesSession` | § 4.6, § 7.11 |
 | 10 | **Přímý podpis PDF** (S11–S13) | nativní tok DocuSealu, docs/15 |
 | 11 | **Ověření PDF** (S14/S15) včetně volitelného EU DSS | docs/16, docs/19 |
 
@@ -132,18 +132,21 @@ Chování:
 - **Úroveň se zmrazí při vytvoření submission** (`submission.template_fields`); změna šablony později
   nesmí změnit běžící submission a přes API ji nelze po startu snížit.
 
-**Pravidla pro více podepisujících (firemní podpisy, v1.5):** šablona s polem `qes` MUSÍ mít pole `qes`
-u **každého** non-viewer submittera (`qes_all_signers_required`) a MUSÍ podepisovat **striktně po sobě**
-(`qes_signing_order_required` a `qes_parallel_signers_not_allowed`). Uložení šablony MUSÍ selhat,
-pokud:
-- některý non-viewer submitter nemá pole `qes`,
+**Pravidla pro více podepisujících (firemní podpisy):** šablona s polem `qes` MUSÍ podepisovat
+**striktně po sobě** (`qes_signing_order_required` a `qes_parallel_signers_not_allowed`) a **kreslené
+podpisy MUSÍ být před digitálními** (`qes_signers_must_be_last`). Uložení šablony MUSÍ selhat, pokud:
 - při >1 non-viewer submitterovi není `preferences['submitters_order'] == 'preserved'` ani nemá každý
   submitter vlastní `order`,
-- dva non-viewer submitteři mají stejný `order` (paralelní skupina).
+- dva non-viewer submitteři mají stejný `order` (paralelní skupina),
+- některý non-viewer submitter bez pole `qes` je v pořadí po submitterovi s polem `qes`,
+- při >1 signerovi má některý signer s polem `qes` jen volitelná QES pole (`qes_optional_signers_not_allowed`;
+  přeskočený QES uprostřed řetězu by přestavěl PDF a zneplatnil předchozí podpisy).
 
 Kontrolu dělá validace na modelu `Template` (`validate :qes_signing_order`, § 7.7) — serverová validace
 typů polí jinde v DocuSealu neexistuje, takže bez ní by uživatel dostal 500 místo chybové zprávy.
-Pro podepisování platí: každý signer má právě jedno pole `qes` a právě jednu aktivní `QesSession`.
+Pro podepisování platí: každý QES signer má právě jednu aktivní `QesSession`; kreslený signer žádnou.
+Typ podpisu je vlastnost pole v šabloně (`signature` vs. `qes` s `preferences.level`), ne volba
+podepisujícího při podpisu.
 
 ### 4.2 Tabulka `qes_sessions`
 
@@ -269,8 +272,10 @@ Pravidla:
   na jeho vlastní poslední dokončenou session (`QesSession.completed.where(submitter_id:)`), teprve když žádnou nemá,
   na finální PDF předchozího dokončeného submittera. Bez toho by se první podpis zahodil.
 - `Qes::TbsDocument.build(submitter)` MUSÍ jako základ vzít **finální PDF posledního dokončeného**
-  signera (`QesSession#final_document`) a otevřít ho přímo; NESMÍ dokument přestavovat ani importovat
-  stránky (zahodilo by to předchozí podpisy). První signer použije dnešní stavbu z šablony.
+  digitálního signera (`QesSession#final_document`) a otevřít ho přímo; NESMÍ dokument přestavovat ani importovat
+  stránky (zahodilo by to předchozí podpisy). Pokud předchozí dokončený signer digitální nebyl (kreslený podpis),
+  použije se jeho výsledné PDF (`documents`) jako základ; přestavba je přípustná jen do první QES revize.
+  První signer použije dnešní stavbu z šablony.
 - Hodnoty aktuálního signera a jeho viditelná pečeť se do základu dokreslí v **nové revizi**; podpisové
   pole a CMS se přidají inkrementálně (`pdf.sign`, HexaPDF zapisuje vždy inkrementálně).
 - Každá předchozí signatura (podpis appky i pečeť) MUSÍ zůstat INTACT; poslední signatura MUSÍ pokrývat
@@ -278,18 +283,19 @@ Pravidla:
 - `documents` signera N = finální PDF revize N (před/po pečeti dle § 7.6); `combined_document` = poslední revize.
 - Pro dokumenty složené z více příloh (`template_schema.size > 1`) MUSÍ být stránky mapované globálně
   (`page_offsets` dle metadat `pdf.number_of_pages`), aby se hodnoty a pečeť kreslily na správnou stránku.
-- Všechny strany MUSÍ podepisovat certifikátem (pole `qes`); různí signeři nemohou míchat QES a kreslený podpis.
+- **Kreslené podpisy (non-QES) MUSÍ předcházet všem AdES/QES podpisům.** Kreslený podpis po PAdES revizi
+  by vyžadoval přestavbu PDF a předchozí podpis by zneplatnil. AdES a QES se mezi digitálními signery
+  mohou libovolně střídat; úroveň je per-field.
   Stejný signer MŮŽE mít `qes` i `signature`; QES krok jde nakonec, takže QES podpis kryje i kreslený podpis.
 
-**Omezení v1.5:** pole `qes` je přípustné jen v šabloně, kde **každý** non-viewer submitter má pole `qes`.
-Různí signeři nemohou míchat QES a kreslený podpis; stejný signer může mít `qes` i `signature`
-(QES krok jde nakonec). Ukládání šablony, kde některý non-viewer submitter nemá `qes`, MUSÍ selhat
-s `qes_all_signers_required`.
+**Omezení pořadí:** šablona, kde non-viewer submitter bez pole `qes` následuje po submitterovi s polem `qes`,
+MUSÍ selhat s `qes_signers_must_be_last`. Uvnitř digitální části řetězení platí pro každého QES signera
+vlastní `QesSession`; kreslený signer žádnou nemá.
 
 ### 4.7 Datový model — `qes_sessions` a více signerů
 
-Tabulka `qes_sessions` se **NEMĚNÍ** — každý signer má vlastní session s vlastním tokenem,
-vlastním TBS i vlastními dokumenty. `QesSession#value_token` (`qes:<id>`) zůstává vázaný na konkrétní
+Tabulka `qes_sessions` se **NEMĚNÍ** — každý digitální signer má vlastní session s vlastním tokenem,
+vlastním TBS i vlastními dokumenty; kreslený signer session nemá. `QesSession#value_token` (`qes:<id>`) zůstává vázaný na konkrétní
 session; `Qes::ValueValidator` ověří, že hodnota patří submitterovi a session je `completed`.
 
 ### 4.8 Přímý podpis PDF (bez submission)
@@ -971,7 +977,11 @@ ověření je v `Qes::PdfiumTrust.report`.
 - jinak `previous = submission.submitters.reject(&:viewer?).select(&:completed_at?).max_by(&:completed_at)`,
 - `session = QesSession.completed.where(submitter_id: previous.id).order(:id).last`,
 - `session&.final_document&.attached?` → otevři `HexaPDF::Document.new(io: StringIO.new(session.final_document.download))`,
-- jinak `nil` (první signer — dnešní stavba ze šablony).
+- jinak `nil` (první QES signer). Když je `previous` kreslený signer, `merged_document` staví základ z jeho
+  výsledných PDF přes `GenerateResultAttachments`; tato přestavba je bezpečná jen před první QES revizí.
+
+`Submissions::GenerateResultAttachments.find_last_submitter` MUSÍ být nil-safe pro rozpracovaného submittera
+(TBS se staví před `completed_at`): místo porovnání `completed_at <= nil` vezme všechny dokončené předchůdce.
 
 `Qes::TbsDocument.page_offsets(submission)` (nové, § 4.6):
 - v pořadí `Qes.template_schema(submission)` sečte `pdf.number_of_pages` z metadat `submission.schema_documents`
@@ -1486,11 +1496,11 @@ Konkrétní testovací případy (describe/it) jsou v příloze B (§ 19). Souhr
 | Hook | `spec/lib/qes/result_attachments_spec.rb` + `spec/lib/qes/upstream_contract_spec.rb` | QES submission → `documents` = podepsané PDF, nevykresluje `qes` |
 | Audit | `spec/lib/qes/upstream_contract_spec.rb` + `spec/lib/qes/audit_page_spec.rb` | QES stránka obsahuje cert/čas/hash/level/validaci |
 | Hodnota pole | `spec/lib/qes/value_validator_spec.rb` | podvržená hodnota `qes` → `ValidationError`; platná `qes:<id>` s `completed` session projde |
-| Šablona | `spec/models/template_spec.rb` | `qes` pole + kreslený podpis → `qes_all_signers_required`; paralelní `order` → `qes_parallel_signers_not_allowed`; chybějící pořadí → `qes_signing_order_required` |
+| Šablona | `spec/models/template_spec.rb` | kreslený signer před QES → platná; kreslený po QES → `qes_signers_must_be_last`; paralelní `order` → `qes_parallel_signers_not_allowed`; chybějící pořadí → `qes_signing_order_required` |
 | Doteky upstreamu | `spec/lib/qes/upstream_contract_spec.rb` | signatury/metody/struct upstreamu, na které fork nasedá (rebases je nesmí tiše rozbít) |
 | Doteky ve views | `spec/requests/qes_views_spec.rb` | plný přehled v kartě + zkrácený v poli; QES stránka v auditu |
 | Dotek JS | `spec/javascript/qes_step_logic.test.mjs` | `ERROR_KEYS`, polling/backoff, terminální stavy kroku |
-| Řetězení | `spec/lib/qes/chain_spec.rb` | 2 signeři: TBS 2 nad `final_document` signera 1; oba podpisy INTACT; poslední pokrývá celý soubor; varianta se 2 přílohami (`page_offsets`); **stejný submitter 2× se stejným certifikátem** → TBS 2 nad jeho `final_document`, 6 signatur INTACT, `documents` = poslední revize |
+| Řetězení | `spec/lib/qes/chain_spec.rb` | 2 signeři: TBS 2 nad `final_document` signera 1; oba podpisy INTACT; poslední pokrývá celý soubor; varianta se 2 přílohami (`page_offsets`); **stejný submitter 2× se stejným certifikátem** → TBS 2 nad jeho `final_document`, 6 signatur INTACT, `documents` = poslední revize; **kreslený signer → QES signer** → TBS staví z výsledku kresleného signera |
 | Pořadí | `spec/models/submission_spec.rb` | `submitters_order: random` u QES šablony → vynuceno `preserved` |
 | Well-known | `spec/requests/qes_well_known_spec.rb` | AASA `Content-Type: application/json`; `assetlinks.json` → 404 (App Links zrušeny) |
 
@@ -1637,7 +1647,7 @@ Oba dokumenty teď musí být v souladu; případný další rozpor je chyba, kt
 | 5 | `QesSession#signed_attrs` (text) | DER bajty | `signed_attrs_der` (binary) |
 | 6 | Combined dokument se nestaví ze stránek | Platí; pro QES = kopie podepsaného PDF (+ pečeť) | § 7.7 |
 | 7 | `QES_LEVEL_CHECK` (globální ENV) | Úroveň je per-field (`preferences.level`) | AdES/QES se řídí polem, ne globálním ENV |
-| 8 | `qes` pole i ve vícesignatářské šabloně | **v1.5 podporuje** — řetězení PAdES revizí; všichni signeři mají `qes` pole a striktní pořadí | § 4.1, § 4.6, § 7.1 |
+| 8 | `qes` pole i ve vícesignatářské šabloně | **od 2026-11-28**: kreslené podpisy první, AdES/QES po nich; každý digitální signer má vlastní `qes` pole a session, úroveň per-field; non-QES po QES je `qes_signers_must_be_last` | § 4.1, § 4.6, § 7.1 |
 | 9 | Deep link `dokulachtan://sign?token=…&server=<origin>` | Server URL se bere z odkazu (HTTPS host, custom scheme `server`); Nastavení je jen pro přímý podpis PDF a ověření PDF | Jeden zdroj pravdy pro workflow, žádné použití Nastavení pro podpisové odkazy |
 | 10 | Stav `awaiting_signature` chyběl | Certifikát přichází až po otevření appky | DESIGN § 3.3 |
 | 11 | Heslo k PKCS#12 se použije i při podpisu | Při podpisu se zadává jen biometrie; heslo jen při importu (klíčový materiál se ihned přešifruje AES-256-GCM) | SPEC § 9.5 |
@@ -1654,6 +1664,7 @@ Oba dokumenty teď musí být v souladu; případný další rozpor je chyba, kt
 | 22 | TBS PDF a `document_digest` v `GET /qes/sessions/:token` | **Opraveno 2026-10-22**: pevná rezerva 20 000 B nestačila na reálný CMS — CRL PostSignum Qualified CA 4 má 812 863 B a do CMS jde 2× (ETSI + Adobe), tj. ~1,63 MB; reálný certifikát končil `signature_size_exceeded` | TBS se staví až po přijetí certifikátu, rezerva = `Qes::CmsBuilder.estimate_size` + `QES_SIGNATURE_SIZE_MARGIN`; `document_digest` se počítá tamtéž (§ 7.1, § 11). **Od 2026-10-27** nahrazeno pevnou rezervou `QES_SIGNATURE_RESERVE`; **od 2026-10-31** se TBS staví **po** certifikátu (pečeť nese identitu z certu, § 5.1a); `estimate_size`/`SIGNATURE_SIZE_MARGIN` odstraněny. |
 | 23 | LTV v CMS (ETSI `RevocationValues` + Adobe `RevocationInfoArchival`) | **Změněno 2026-10-22**: pyHanko unsigned atributy nečte (čte DSS a signed Adobe revinfo); CRL v CMS byl 2× ~813 kB a zvětšoval PDF; Adobe LTV používá DSS VRI | Revokační data jen v DSS s VRI, krytá DocTS (§ 7.4, § 7.6) |
 | 24 | Generátor výsledného PDF se vybírá podle šablony (`Qes.active_for?`) | **Opraveno 2026-10-29 (nález #3)**: rozhoduje dokončená QES session, ne pole v šabloně — volitelné `qes` pole bez podpisu vracelo prázdné `documents`; `QES_ENABLED` zůstává feature gate | § 7.7 |
+| 25 | Různí signeři nemohou míchat QES a kreslený podpis | **Změněno 2026-11-28**: kreslené podpisy první, AdES/QES po nich; validace `qes_signers_must_be_last`; první QES revize staví TBS z výsledku posledního kresleného signera (`find_last_submitter` nil-safe) | § 4.1, § 4.6, § 7.7 |
 
 Kde je co v DESIGN.md opravené (řetěz DESIGN → SPEC):
 - § 3.1 — `preferences.level` (per-field), snapshot úrovně, vícenásobní signeři a řetězení revizí,
@@ -1783,11 +1794,13 @@ Konkrétní případy (každý test MUSÍ nejdřív selhat — TDD):
 4. `combined_document` = poslední revize (žádný další podpis).
 
 **`spec/models/template_spec.rb`**
-1. `qes` pole + kreslený podpis u některého signera → `qes_all_signers_required`.
-2. `qes` pole + 2 signeři bez pořadí → `qes_signing_order_required`.
-3. `qes` pole + 2 signeři se stejným `order` → `qes_parallel_signers_not_allowed`.
-4. `qes` pole + 2 signeři s `submitters_order: preserved` → platná šablona.
-5. `qes` pole + 2 signeři s různým `order` → platná šablona.
+1. kreslený signer před QES signerem → platná šablona.
+2. kreslený signer po QES signerovi → `qes_signers_must_be_last`.
+3. `qes` pole + 2 signeři bez pořadí → `qes_signing_order_required`.
+4. `qes` pole + 2 signeři se stejným `order` → `qes_parallel_signers_not_allowed`.
+5. `qes` pole + 2 signeři s `submitters_order: preserved` → platná šablona.
+6. `qes` pole + 2 signeři s různým `order` → platná šablona.
+7. volitelné QES pole u >1 signera → `qes_optional_signers_not_allowed`.
 
 **`spec/models/submission_spec.rb`**
 1. `submitters_order: random` u QES šablony → po vytvoření je `preserved`.
@@ -1834,11 +1847,13 @@ Konkrétní případy (každý test MUSÍ nejdřív selhat — TDD):
 3. `"qes:<id>"` session jiného submittera / nedokončené → `ValidationError`.
 
 **`spec/models/template_spec.rb`**
-1. `qes` pole + kreslený podpis → `qes_all_signers_required`.
-2. `qes` pole + 2 signeři bez pořadí → `qes_signing_order_required`.
-3. `qes` pole + 2 signeři se stejným `order` → `qes_parallel_signers_not_allowed`.
-4. `qes` pole + 2 signeři s `submitters_order: preserved` → uložení projde.
-5. `qes` pole + 1 podepisující → uložení projde.
+1. kreslený signer před QES → uložení projde.
+2. kreslený signer po QES → `qes_signers_must_be_last`.
+3. `qes` pole + 2 signeři bez pořadí → `qes_signing_order_required`.
+4. `qes` pole + 2 signeři se stejným `order` → `qes_parallel_signers_not_allowed`.
+5. `qes` pole + 2 signeři s `submitters_order: preserved` → uložení projde.
+6. `qes` pole + 1 podepisující → uložení projde.
+7. volitelné QES pole u >1 signera → `qes_optional_signers_not_allowed`.
 
 **`spec/requests/qes_well_known_spec.rb`**
 1. AASA → 200, `Content-Type: application/json`, platný JSON.

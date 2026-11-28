@@ -21,8 +21,8 @@ DocuSealu (větev `dokulachtan`) + Expo appka. Uživatel: zaměstnanci firmy, po
 5. Podepisují se **podepsané atributy CMS**, ne digest dokumentu. **LTV patří do DSS**, ne do CMS
    (HexaPDF ho neumí, pyHanko unsigned CMS atributy nečte).
 6. **Pečeť DocuSealu se přidává inkrementálně** až po podpisu appky; podpis appky zůstává INTACT.
-7. **Vícenásobné podpisy**: každý signer má vlastní pole `qes` a `QesSession`, podpisy jdou po sobě
-   a řetězí se jako PAdES revize.
+7. **Vícenásobné podpisy**: každý signer má vlastní podpisové pole (kreslené nebo `qes`), každý digitální
+   signer vlastní `QesSession`; kreslené podpisy jdou první, digitální se řetězí jako PAdES revize.
 8. **Přímý podpis PDF = nativní tok DocuSealu** (šablona + submission + obřad), jediný endpoint navíc
    `POST /api/qes/documents`. Nevracet vlastní vrstvu `QesPdfSession`.
 9. **Při podpisu se nikdy nezadává heslo**: heslo k PKCS#12 jen při importu, pak AES-256-GCM + biometrie.

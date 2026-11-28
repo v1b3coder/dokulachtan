@@ -5,6 +5,15 @@ Status: **implementováno** (2026-10-17, doplněno o DocTS 2026-10-22) — fáze
 ponechán jako rozhodovací záznam; aktuální pravidla jsou v SPEC § 4.6 a § 7.1.
 Navazuje na DESIGN.md § 3.1, SPEC.md § 4.1 a § 7, AGENTS.md rozhodnutí #7.
 
+**Změna (2026-11-28): míchání typů podpisů.** Omezení „všichni musí mít `qes`“ platilo do v1.5.
+Nově může každý signer podepsat jiným typem: kreslený (`signature`), AdES nebo QES (per-field
+`preferences.level`). **Kreslené podpisy musí být první**, AdES/QES po nich — kreslení po PAdES
+revizi by vyžadovalo přestavbu PDF a podpis by zneplatnilo. Server vynucuje
+`qes_signers_must_be_last`; první QES revize staví TBS z výsledku posledního kresleného signera
+a `find_last_submitter` je nil-safe pro rozpracovaného submittera. Testy:
+`spec/models/template_spec.rb` a `spec/lib/qes/chain_spec.rb` („chains a QES signer on a completed
+graphical signer“). Původní D1 níže je historický záznam.
+
 **Oprava (2026-10-17):** stejná osoba může podepsat víc polí téhož dokumentu. `chained_base` proto
 nejdřív bere **vlastní** poslední dokončenou session podepisujícího a teprve pak session předchozího
 submittera; `Qes::ResultAttachments` bere poslední dokončenou session (ta už obsahuje všechny předchozí
@@ -43,7 +52,7 @@ Všechny revize zůstávají INTACT; `combined_document` je poslední revize.
 
 | # | Rozhodnutí | Důvod |
 |---|---|---|
-| D1 | **Všechny strany podepisují certifikátem** — šablona s `qes` polem musí mít `qes` pole u každého non-viewer signera; stejný signer může mít `qes` i `signature`, ale QES krok jde nakonec | uživatelský požadavek „výsledek musí být všemi digitálně podepsaný“; různí signeři nemohou míchat QES a kreslený podpis |
+| D1 | **(Upraveno 2026-11-28) Každý signer má vlastní typ podpisu** — kreslený (`signature`) nebo `qes` (AdES/QES); kreslené podpisy musí být před digitálními, digitální se řetězí. Původně: všechny strany certifikátem, `qes` u každého non-viewer signera | původní požadavek „výsledek musí být všemi digitálně podepsaný“; nově uživatel chce míchat typy podle role (grafický, AdES, QES) |
 | D2 | **Striktní pořadí** — `submitters_order: preserved` (nebo různá `order`), žádné paralelní skupiny | inkrementální podpis jinak nemá deterministický základ |
 | D3 | **Pečeť po každé session** (status quo) | minimální změna; finální PDF má N podpisů + N pečetí, každá revize INTACT |
 | D4 | **Artefakty zůstávají per-session** (status quo) | `documents` signera N = revize N, `combined_document` = poslední revize |
@@ -69,12 +78,18 @@ Zamítnuté alternativy:
 | `app/controllers/qes/form_sessions_controller.rb` | `409 awaiting_previous_signer` při přímém POST bez pořadí | ~5 |
 | `app/javascript/template_builder/builder.vue#save` | zobrazit chybu 422 (volitelné; dnes je chyba tichá/500) | ~5 |
 
-Validace `qes_signing_order` (nahrazuje dnešní omezení „jen jeden podepisující“):
+Validace `qes_signing_order` (původně nahradila omezení „jen jeden podepisující“):
 
-- každý non-viewer submitter musí mít `qes` pole (`qes_all_signers_required`),
+- non-viewer submitter bez pole `qes` nesmí být v pořadí po submitterovi s polem `qes`
+  (`qes_signers_must_be_last`),
+- při >1 signerovi musí mít každý signer s polem `qes` alespoň jedno povinné QES pole
+  (`qes_optional_signers_not_allowed`),
 - při >1 signerovi musí být `preferences['submitters_order'] == 'preserved'` nebo
   každý signer vlastní `order` (`qes_signing_order_required`),
 - dva signerové nesmí sdílet `order` (`qes_parallel_signers_not_allowed`).
+
+Původní v1.5 pravidlo „každý non-viewer submitter musí mít `qes` pole“ (`qes_all_signers_required`)
+již neplatí — nahradilo ho pořadí typů.
 
 ### Fáze 2 — řetězení TBS (jádro, jen `app/lib/qes/`)
 

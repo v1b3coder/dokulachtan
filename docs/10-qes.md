@@ -204,10 +204,10 @@ Nikdy se nelogují tokeny, `data_to_sign`, raw signatury, PIN/QPIN ani obsah cer
 
 ## Limity v1.5
 
-- Vícenásobní signeři na šablonu s polem `qes` (SPEC § 4.6): každý má vlastní pole `qes`,
-  podepisuje se **striktně po sobě** a podpisy se řetězí inkrementálně (TBS dalšího = finální PDF
-  předchozího); každá předchozí revize zůstává INTACT. Všechny strany musí podepisovat certifikátem
-  (žádné kreslené podpisy v QES šabloně).
+- Vícenásobní signeři na šablonu s polem `qes` (SPEC § 4.6): každý **digitální** signer má vlastní pole
+  `qes`, podepisuje se **striktně po sobě** a podpisy se řetězí inkrementálně (TBS dalšího = finální PDF
+  předchozího); každá předchozí revize zůstává INTACT. Kreslené podpisy mohou být první, AdES/QES po nich
+  (`qes_signers_must_be_last`); kreslený signer po QES se odmítne, protože by přestavba PDF podpis zneplatnila.
 - Pečeť DocuSealu se aplikuje po každé QES session (N podpisů + N pečetí).
 - Varianta A (čip) je client-side přes MOI Podpisové SDK; **zapojení v appce je odloženo do dodání reálného hardware**.
   Dnes je `StubCardSigner` (vrací `reader_not_found`), fake card mód `EXPO_PUBLIC_QES_FAKE_CARD=1`
