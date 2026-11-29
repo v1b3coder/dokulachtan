@@ -130,7 +130,9 @@ Chování:
 - V **renderování výsledného PDF** se `qes` pole **nevykresluje** (žádný text ani obrázek);
   jeho hodnota je interní token.
 - Pro ostatní submitters se pole `qes` nezobrazuje (jako prázdné `signature`).
-- **Úroveň se zmrazí při vytvoření submission** (`submission.template_fields`); změna šablony později
+- **Úroveň se zmrazí při vytvoření submission** (`submission.template_fields`, spolu s `template_schema`
+  a `variables_schema` — snapshot se plní celý, protože upstream `SubmitValues` ho doplňuje jen když je
+  `template_fields` prázdné); změna šablony později
   nesmí změnit běžící submission a přes API ji nelze po startu snížit.
 
 **Pravidla pro více podepisujících (firemní podpisy):** šablona s polem `qes` MUSÍ podepisovat

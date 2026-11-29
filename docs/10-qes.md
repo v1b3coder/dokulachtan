@@ -313,6 +313,15 @@ be saved.“). `qes_signing_order_required` zaniká; `qes_parallel_signers_not_a
 + `preserved`, QES signer první → `qes_signers_must_be_last`, volitelné QES pole →
 `qes_optional_signers_not_allowed`.
 
+**Nasazení 2026-11-29 (v69; fork `aa7c6781`):** dokončení podepisujícího u QES šablony padalo na
+`nil.filter_map` v `GenerateResultAttachments` (500 → appka „Chyba serveru“). `maybe_preserve_qes_order`
+plní celý snapshot (`template_fields`, `template_schema`, `variables_schema`), protože upstream
+`Submitters::SubmitValues` ho doplňuje jen když je `template_fields` prázdné; submission z emailové
+pozvánky (`create_from_emails`, source `invite`) `template_schema` vůbec nenastavuje. Datová oprava:
+submission 35 (šablona 40 „test4“) doplněn `template_schema` a znovu vygenerován výsledek submittera 37
+(`3262668762-3.pdf`); QES session submittera 38 (id 35) je `expired`, podepisující musí začít znovu
+z podpisového odkazu.
+
 Testovací data na stagingu: šablona **„QES E2E (staging)"** s polem `qes` (úroveň AdES) —
 slouží k vyzkoušení toku z appky (nebo ji smažte).
 
