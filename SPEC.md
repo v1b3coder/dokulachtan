@@ -134,10 +134,13 @@ Chování:
   nesmí změnit běžící submission a přes API ji nelze po startu snížit.
 
 **Pravidla pro více podepisujících (firemní podpisy):** šablona s polem `qes` MUSÍ podepisovat
-**striktně po sobě** (`qes_signing_order_required` a `qes_parallel_signers_not_allowed`) a **kreslené
-podpisy MUSÍ být před digitálními** (`qes_signers_must_be_last`). Uložení šablony MUSÍ selhat, pokud:
-- při >1 non-viewer submitterovi není `preferences['submitters_order'] == 'preserved'` ani nemá každý
-  submitter vlastní `order`,
+**striktně po sobě** (`qes_parallel_signers_not_allowed`) a **kreslené podpisy MUSÍ být před
+digitálními** (`qes_signers_must_be_last`). Pořadí je dané polem `submitters`; když při >1
+non-viewer submitterovi není `preferences['submitters_order'] == 'preserved'` ani nemá každý
+submitter vlastní `order`, model ho **normalizuje** na `preserved`
+(`before_validation :ensure_qes_signing_order`) — runtime si pořadí stejně vynucuje
+(`Submission#maybe_preserve_qes_order`), takže normalizace jen zhmotní skutečný stav a builder
+nemusí `submitters_order` vůbec posílat. Uložení šablony MUSÍ selhat, pokud:
 - dva non-viewer submitteři mají stejný `order` (paralelní skupina),
 - některý non-viewer submitter bez pole `qes` je v pořadí po submitterovi s polem `qes`,
 - při >1 signerovi má některý signer s polem `qes` jen volitelná QES pole (`qes_optional_signers_not_allowed`;
@@ -145,6 +148,10 @@ podpisy MUSÍ být před digitálními** (`qes_signers_must_be_last`). Uložení
 
 Kontrolu dělá validace na modelu `Template` (`validate :qes_signing_order`, § 7.7) — serverová validace
 typů polí jinde v DocuSealu neexistuje, takže bez ní by uživatel dostal 500 místo chybové zprávy.
+Chyby validace se vrací jako **422** s přeloženou zprávou (`qes.error.*`): `TemplateErrors` rescueuje
+`ActiveRecord::RecordInvalid` a o JSON odpovědi rozhoduje podle těla requestu (`Content-Type`), protože
+builder posílá JSON body bez `Accept: application/json` (fetch default `*/*`, takže `request.format`
+je HTML); HTML requesty (preferences modal) dostanou 422 s flashí.
 Pro podepisování platí: každý QES signer má právě jednu aktivní `QesSession`; kreslený signer žádnou.
 Typ podpisu je vlastnost pole v šabloně (`signature` vs. `qes` s `preferences.level`), ne volba
 podepisujícího při podpisu.
@@ -1497,7 +1504,7 @@ Konkrétní testovací případy (describe/it) jsou v příloze B (§ 19). Souhr
 | Hook | `spec/lib/qes/result_attachments_spec.rb` + `spec/lib/qes/upstream_contract_spec.rb` | QES submission → `documents` = podepsané PDF, nevykresluje `qes` |
 | Audit | `spec/lib/qes/upstream_contract_spec.rb` + `spec/lib/qes/audit_page_spec.rb` | QES stránka obsahuje cert/čas/hash/level/validaci |
 | Hodnota pole | `spec/lib/qes/value_validator_spec.rb` | podvržená hodnota `qes` → `ValidationError`; platná `qes:<id>` s `completed` session projde |
-| Šablona | `spec/models/template_spec.rb` | kreslený signer před QES → platná; kreslený po QES → `qes_signers_must_be_last`; paralelní `order` → `qes_parallel_signers_not_allowed`; chybějící pořadí → `qes_signing_order_required` |
+| Šablona | `spec/models/template_spec.rb` | kreslený signer před QES → platná; kreslený po QES → `qes_signers_must_be_last`; paralelní `order` → `qes_parallel_signers_not_allowed`; chybějící pořadí → normalizace na `preserved` |
 | Doteky upstreamu | `spec/lib/qes/upstream_contract_spec.rb` | signatury/metody/struct upstreamu, na které fork nasedá (rebases je nesmí tiše rozbít) |
 | Doteky ve views | `spec/requests/qes_views_spec.rb` | plný přehled v kartě + zkrácený v poli; QES stránka v auditu |
 | Dotek JS | `spec/javascript/qes_step_logic.test.mjs` | `ERROR_KEYS`, polling/backoff, terminální stavy kroku |
@@ -1797,7 +1804,7 @@ Konkrétní případy (každý test MUSÍ nejdřív selhat — TDD):
 **`spec/models/template_spec.rb`**
 1. kreslený signer před QES signerem → platná šablona.
 2. kreslený signer po QES signerovi → `qes_signers_must_be_last`.
-3. `qes` pole + 2 signeři bez pořadí → `qes_signing_order_required`.
+3. `qes` pole + 2 signeři bez pořadí → uložení projde, `preferences['submitters_order']` se normalizuje na `preserved`.
 4. `qes` pole + 2 signeři se stejným `order` → `qes_parallel_signers_not_allowed`.
 5. `qes` pole + 2 signeři s `submitters_order: preserved` → platná šablona.
 6. `qes` pole + 2 signeři s různým `order` → platná šablona.
@@ -1850,7 +1857,7 @@ Konkrétní případy (každý test MUSÍ nejdřív selhat — TDD):
 **`spec/models/template_spec.rb`**
 1. kreslený signer před QES → uložení projde.
 2. kreslený signer po QES → `qes_signers_must_be_last`.
-3. `qes` pole + 2 signeři bez pořadí → `qes_signing_order_required`.
+3. `qes` pole + 2 signeři bez pořadí → uložení projde, `preferences['submitters_order']` se normalizuje na `preserved`.
 4. `qes` pole + 2 signeři se stejným `order` → `qes_parallel_signers_not_allowed`.
 5. `qes` pole + 2 signeři s `submitters_order: preserved` → uložení projde.
 6. `qes` pole + 1 podepisující → uložení projde.

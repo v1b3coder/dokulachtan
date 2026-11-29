@@ -84,8 +84,8 @@ Validace `qes_signing_order` (původně nahradila omezení „jen jeden podepisu
   (`qes_signers_must_be_last`),
 - při >1 signerovi musí mít každý signer s polem `qes` alespoň jedno povinné QES pole
   (`qes_optional_signers_not_allowed`),
-- při >1 signerovi musí být `preferences['submitters_order'] == 'preserved'` nebo
-  každý signer vlastní `order` (`qes_signing_order_required`),
+- při >1 signerovi se chybějící pořadí **normalizuje** na `preferences['submitters_order'] = 'preserved'`
+  (runtime si pořadí vynucuje stejně; chyba by byla slepá ulička, protože builder `submitters_order` neposílá),
 - dva signerové nesmí sdílet `order` (`qes_parallel_signers_not_allowed`).
 
 Původní v1.5 pravidlo „každý non-viewer submitter musí mít `qes` pole“ (`qes_all_signers_required`)
