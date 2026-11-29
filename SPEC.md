@@ -276,6 +276,11 @@ Pravidla:
 
 - Pořadí je striktní: signer N+1 NESMÍ otevřít formulář ani vytvořit `QesSession` dřív, než je submitter N
   `completed` (gating v `SubmitFormController#show` + `Qes::FormSessionsController#create`).
+- Pozvánka dalšímu signerovi MUSÍ odejít po dokončení předchůdce. Upstream bere `sent_at` jako „ještě mu
+  neodešel e-mail“, jenže e-mail může odejít dřív, než je signer na řadě (ruční *Send email*, API
+  `submitters_order: random`); pro QES submission se proto posílá i tehdy, když od dokončení předchůdce
+  neexistuje `send_email` event (`Qes::Hooks.invitation_pending?`, seam v `ProcessSubmitterCompletionJob`).
+  Opakovaná pozvánka v témže tahu se naopak neposílá.
 - V jedné submission MUSÍ být nejvýš jedna aktivní podpisová revize (stav `prepared`…`awaiting_signature`);
   další `QesSession` lze vytvořit až po dokončení předchozí. Vynuceno částečným unikátním indexem.
 - Stejný submitter **MŮŽE** mít víc polí `qes` (stejná osoba ve víc rolích): jeho další session se **MUSÍ** řetězit
@@ -1507,6 +1512,7 @@ Konkrétní testovací případy (describe/it) jsou v příloze B (§ 19). Souhr
 | Audit | `spec/lib/qes/upstream_contract_spec.rb` + `spec/lib/qes/audit_page_spec.rb` | QES stránka obsahuje cert/čas/hash/level/validaci |
 | Hodnota pole | `spec/lib/qes/value_validator_spec.rb` | podvržená hodnota `qes` → `ValidationError`; platná `qes:<id>` s `completed` session projde |
 | Šablona | `spec/models/template_spec.rb` | kreslený signer před QES → platná; kreslený po QES → `qes_signers_must_be_last`; paralelní `order` → `qes_parallel_signers_not_allowed`; chybějící pořadí → normalizace na `preserved` |
+| Pozvánky | `spec/jobs/qes/invitation_pending_spec.rb` | QES `preserved` řetěz: pozvánka odejde i po předčasném e-mailu, ne dvakrát; s `QES_ENABLED=false` zůstává upstream chování |
 | Doteky upstreamu | `spec/lib/qes/upstream_contract_spec.rb` | signatury/metody/struct upstreamu, na které fork nasedá (rebases je nesmí tiše rozbít) |
 | Doteky ve views | `spec/requests/qes_views_spec.rb` | plný přehled v kartě + zkrácený v poli; QES stránka v auditu |
 | Dotek JS | `spec/javascript/qes_step_logic.test.mjs` | `ERROR_KEYS`, polling/backoff, terminální stavy kroku |

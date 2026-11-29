@@ -200,6 +200,7 @@ Nikdy se nelogují tokeny, `data_to_sign`, raw signatury, PIN/QPIN ani obsah cer
 | `pyhanko` → `EXTENDED_WITH_OTHER` / `ILLEGAL_MODIFICATIONS` | revize změnila obsah stránky (pečeť nebo hodnoty nakreslené do obsahu) | chyba: pečeť je appearance stream widgetu podpisového pole (SPEC § 7.1, § 13); zkontrolujte `Qes::Stamp.draw` a `Qes::TbsDocument.signature_field` |
 | `429 rate_limited` | příliš pokusů (60/5 min/IP, 10 selhaných tokenů) | počkejte, nebo zvyšte limity v `Qes::RateLimiter` |
 | Pečeť se nepřidala (`seal_state=failed`) | chybí PKCS DocuSealu | nastavte `ESIGN_CERTS_KEY`, nebo `QES_SEAL_PKCS_PATH` (testy) |
+| Pozvánka dalšímu signerovi nepřišla | e-mail mu odešel dřív, než byl na řadě (`sent_at` se nastaví i při předčasném odeslání), a upstream po dokončení předchůdce nic nepošle | fork posílá pozvánku znovu, pokud od dokončení předchůdce není `send_email` event (SPEC § 4.6, `Qes::Hooks.invitation_pending?`); zkontrolujte `submission.submitters.pluck(:email, :sent_at, :completed_at)` a SMTP; ruční cesta je „Send email“ v řádku submittera |
 | `InvalidConfigurationError` na SQLite | `DATABASE_URL=sqlite3:…` | použijte `PRIMARY_DATABASE_URL` (viz `test/qes/README.md`) |
 
 ## Limity v1.5
