@@ -297,6 +297,12 @@ verification `QES_VERIFICATION_TRUST_ROOTS` je `czech.pem` (prod 15; staging tes
 `/up` 200, `POST /api/qes/verify` a `/api/qes/documents` → 401, `/qes-test/root.crl` → 404;
 `make qes-staging-e2e` (6 signatur) a `qes-staging-e2e-pdf` (3 signatury) zelené.
 
+**Nasazení 2026-11-29 (v67; fork `008f17ba`):** produkční instance
+`deployment-01M8MQ85N5WN14P0Z2DJ6WD2EA` přešla z v66 (2026-11-04) na poslední fork (mixed
+signature types, pečeť a metadata z certifikátu). Migrace proběhly při startu, trust stores
+6/15/1 (signing/verification/TSA), `/up` 200, `POST /api/qes/documents` a `/api/qes/verify` → 401,
+healthcheck passing. Před deployem F2 `make test-ci` zelené (626 RSpec + 299 app testů).
+
 Testovací data na stagingu: šablona **„QES E2E (staging)"** s polem `qes` (úroveň AdES) —
 slouží k vyzkoušení toku z appky (nebo ji smažte).
 
