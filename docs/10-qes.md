@@ -303,6 +303,16 @@ signature types, pečeť a metadata z certifikátu). Migrace proběhly při star
 6/15/1 (signing/verification/TSA), `/up` 200, `POST /api/qes/documents` a `/api/qes/verify` → 401,
 healthcheck passing. Před deployem F2 `make test-ci` zelené (626 RSpec + 299 app testů).
 
+**Nasazení 2026-11-29 (v68; fork `492e2c11`):** oprava ukládání QES šablon z builderu — chybějící
+pořadí se už nehlásí jako chyba, ale normalizuje se na `preferences['submitters_order'] = 'preserved'`
+(`before_validation :ensure_qes_signing_order`; runtime ho stejně vynucuje), a `TemplateErrors` pozná
+JSON request podle těla, takže builder dostane 422 s přeloženou zprávou místo 500 („Template could not
+be saved.“). `qes_signing_order_required` zaniká; `qes_parallel_signers_not_allowed`,
+`qes_signers_must_be_last` a `qes_optional_signers_not_allowed` zůstávají. Ověřeno na instanci
+(`/up` 200, `POST /api/qes/documents` → 401) i v běžícím kódu: 2 signeři bez pořadí → bez chyb
++ `preserved`, QES signer první → `qes_signers_must_be_last`, volitelné QES pole →
+`qes_optional_signers_not_allowed`.
+
 Testovací data na stagingu: šablona **„QES E2E (staging)"** s polem `qes` (úroveň AdES) —
 slouží k vyzkoušení toku z appky (nebo ji smažte).
 
