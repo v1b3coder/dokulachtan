@@ -853,7 +853,7 @@ QES krok jde nakonec, takže podpis kryje i kreslený podpis) a podepisuje se st
 | 8 | LTV v CMS (ETSI/Adobe unsigned attrs) | pyHanko je nečte, Adobe používá DSS; CRL v CMS zvětšuje PDF |
 | 9 | Android App Links / assetlinks | self-hosted nemá centrální server; debug otisk je veřejný; chooser je vědomé rozhodnutí |
 | 10 | Pečeť jen jednou na konci | vyžaduje regeneraci `documents` všech QES signerů; pečeť po každé session je jednodušší |
-| 11 | Paralelní podepisování | dva podpisy nad stejným základem nelze sloučit |
+| 11 | Paralelní podepisování i paralelní pozvánky | dva podpisy nad stejným základem nelze sloučit; pozvánka hned všem vede na „ještě nemůžete“ — buď čekací smyčka v obřadu s re-prepare TBS, nebo biometrie naprázdno (#25) |
 | 12 | Vlastní vykreslování polí na merged základ | duplikace ~250 řádků upstreamu; `page_offsets` je 2 řádky |
 | 13 | Remote QTSP / OAuth / CSC | popírá self-custody; klíč by opustil zařízení |
 | 14 | Gate testovacího certu na build | test cert je záměrně dostupný i v produkci; payload není tajemství a produkce ho odmítne |
