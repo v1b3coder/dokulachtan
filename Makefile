@@ -97,7 +97,10 @@ QES_REPO := vendor/docuseal
 QES_IMAGE ?= dokulachtan-qes-test
 QES_SYSTEM_IMAGE ?= dokulachtan-qes-system-test
 QES_CONTAINER ?= podman
-QES_BUILD ?= $(QES_CONTAINER) build
+# Build jede v siti hostu: kontejnery na nekterych hostitelich (CI runner s netavark)
+# dostanou resolver, ktery jejich dotazy neodpovida (DNS: transient error), takze
+# `apk add` v Dockerfilu selze. Host sit pouzije resolver hostu.
+QES_BUILD ?= $(QES_CONTAINER) build --network=host
 # Fresh DB pro hook/CI: QES_DB=qes-hook-$$.sqlite3 make qes-test-qes
 QES_DB ?= qes-test.sqlite3
 QES_SCHEMA ?= qes-test-schema.rb

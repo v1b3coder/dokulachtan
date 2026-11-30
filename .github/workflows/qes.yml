@@ -184,11 +184,9 @@ jobs:
         env:
           FORK_SETUP_REV: '1'
         run: ./scripts/fork-setup.sh
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements-qes.txt
+      # Systemový python3 stačí (na runneru 3.15, na GitHubu 3.12): wheels pro
+      # pinned requirements-qes.txt existují a `setup-python` na Fedoře neumí
+      # 3.12 nainstalovat.
       - run: make venv test-negative
       - uses: actions/upload-artifact@v4
         if: always()
@@ -225,11 +223,9 @@ jobs:
       - name: Závislosti appky (tsx + node-forge)
         working-directory: mobile/app
         run: npm ci
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements-qes.txt
+      # Systemový python3 stačí (na runneru 3.15, na GitHubu 3.12): wheels pro
+      # pinned requirements-qes.txt existují a `setup-python` na Fedoře neumí
+      # 3.12 nainstalovat.
       - run: make venv test-e2e
       - uses: actions/upload-artifact@v4
         if: always()
