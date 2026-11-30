@@ -44,10 +44,12 @@ jobs:
     steps:
       - name: Nástroje runneru
         run: |
-          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null             && command -v yarn >/dev/null && exit 0
           SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
           if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
           else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
+          # setup-node s cache: yarn a make fork-deps potřebují binárku yarn (host mode ji nemá).
+          command -v yarn >/dev/null || $SUDO npm install -g yarn@1.22.22
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -75,10 +77,12 @@ jobs:
     steps:
       - name: Nástroje runneru
         run: |
-          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null             && command -v yarn >/dev/null && exit 0
           SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
           if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
           else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
+          # setup-node s cache: yarn a make fork-deps potřebují binárku yarn (host mode ji nemá).
+          command -v yarn >/dev/null || $SUDO npm install -g yarn@1.22.22
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -115,10 +119,12 @@ jobs:
     steps:
       - name: Nástroje runneru
         run: |
-          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null             && command -v yarn >/dev/null && exit 0
           SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
           if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
           else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
+          # setup-node s cache: yarn a make fork-deps potřebují binárku yarn (host mode ji nemá).
+          command -v yarn >/dev/null || $SUDO npm install -g yarn@1.22.22
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -140,10 +146,12 @@ jobs:
     steps:
       - name: Nástroje runneru
         run: |
-          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null             && command -v yarn >/dev/null && exit 0
           SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
           if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
           else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
+          # setup-node s cache: yarn a make fork-deps potřebují binárku yarn (host mode ji nemá).
+          command -v yarn >/dev/null || $SUDO npm install -g yarn@1.22.22
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -165,10 +173,12 @@ jobs:
     steps:
       - name: Nástroje runneru
         run: |
-          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null             && command -v yarn >/dev/null && exit 0
           SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
           if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
           else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
+          # setup-node s cache: yarn a make fork-deps potřebují binárku yarn (host mode ji nemá).
+          command -v yarn >/dev/null || $SUDO npm install -g yarn@1.22.22
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -195,10 +205,12 @@ jobs:
     steps:
       - name: Nástroje runneru
         run: |
-          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null             && command -v yarn >/dev/null && exit 0
           SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
           if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
           else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
+          # setup-node s cache: yarn a make fork-deps potřebují binárku yarn (host mode ji nemá).
+          command -v yarn >/dev/null || $SUDO npm install -g yarn@1.22.22
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
