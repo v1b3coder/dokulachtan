@@ -106,7 +106,12 @@ QES_DB ?= qes-test.sqlite3
 QES_SCHEMA ?= qes-test-schema.rb
 # `:z` = shared SELinux label: bez nej kontejner na Fedore bind mount neprecte
 # (na hostitelich bez SELinuxu i na Dockeru je to no-op).
-QES_RUN := $(QES_CONTAINER) run --rm -v "$(PWD)/$(QES_REPO):/app:z" -v "$(PWD)/test:/qes-test:ro,z" -w /app \
+# QES_DNS: resolver pro testovaci kontejnery. Prazdne = zdedi se z hostitele; CI
+# runner, jehoz netavark preda kontejnerum resolver, ktery jim neodpovida (DNS
+# dotazy visi), nastavi QES_DNS a testy pak resolvuji stejne jako na hostiteli.
+QES_DNS ?=
+QES_RUN := $(QES_CONTAINER) run --rm $(if $(QES_DNS),--dns $(QES_DNS),) \
+	-v "$(PWD)/$(QES_REPO):/app:z" -v "$(PWD)/test:/qes-test:ro,z" -w /app \
 	-e RAILS_ENV=test -e BUNDLE_WITHOUT= -e BUNDLE_GEMFILE=/app/Gemfile \
 	-e PRIMARY_DATABASE_URL=sqlite3:/app/db/$(QES_DB) \
 	-e SCHEMA=/app/tmp/$(QES_SCHEMA) -e HOME=/tmp -e TZ=UTC -e QES_TEST_DIR=/qes-test

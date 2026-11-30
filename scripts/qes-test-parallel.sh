@@ -161,7 +161,7 @@ run_worker() {
   local index=$1
   shift
   local log="test/out/qes-parallel-${index}.txt"
-  podman run --rm \
+  podman run --rm ${QES_DNS:+--dns "$QES_DNS"} \
     -v "$ROOT/$REPO:/app:z" -v "$ROOT/test:/qes-test:ro,z" -w /app \
     -e RAILS_ENV=test -e BUNDLE_WITHOUT= -e BUNDLE_GEMFILE=/app/Gemfile \
     -e PRIMARY_DATABASE_URL="sqlite3:/app/db/qes-parallel-${index}.sqlite3" \
