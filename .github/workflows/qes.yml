@@ -35,10 +35,6 @@ concurrency:
 env:
   NODE_VERSION: '22'
   TZ: UTC
-  # Resolver pro testovaci kontejnery (`--dns`). GitHub i bezne hostitele ho
-  # nepotrebuji; runner, jehoz netavark preda kontejnerum resolver, ktery jim
-  # neodpovida (DNS dotazy visi), dostane adresu pres repo promennou CI_QES_DNS.
-  QES_DNS: ${{ vars.CI_QES_DNS }}
 
 jobs:
   t0:

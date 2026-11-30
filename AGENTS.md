@@ -42,9 +42,9 @@ DocuSealu (větev `dokulachtan`) + Expo appka. Uživatel: zaměstnanci firmy, po
 - **Stampa se kreslí z certifikátu, ne ze submittera**; `complete` po podpisu ověří shodu.
 - **Tajemství** (SMTP, klíče) jen přes `fly secrets` / `.env` (gitignored), nikdy do repa.
 - **„Produkce“ = privátní instance uživatele** (dnes Fly app `dokulachtan`), ne centrální služba ani
-  konkrétní URL; `RAILS_ENV=production` je jen prostředí Rails. Proti produkční instanci nic netestuj.
-  Adresa instance se v každém nasazení mění (`QES_PUBLIC_BASE_URL`, server URL v appce, `app` ve `fly*.toml`)
-  — nikdy ji nezapeč jako default do forku nebo serverového kódu.
+  konkrétní URL; `RAILS_ENV=production` je jen prostředí Rails. Proti produkční instanci nic netestuj;
+  staging CI testovat smí (testovací PKI na něj má CRL distribution point). Adresa instance se v každém
+  nasazení mění (`QES_PUBLIC_BASE_URL`, server URL v appce, `app` ve `fly*.toml`) — nikdy ji nezapeč.
 - **Nepleť „Android podpis APK“ a „certifikát pro podpis dokumentů“**: první je integrita APK
   (debug vs. release keystore), druhý je AdES/QES podpis PDF (PostSignum `.p12` od uživatele).
   Samotné slovo „certifikát“ je zakázané.

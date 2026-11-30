@@ -78,11 +78,11 @@ Pro jeden remote použij `git push origin` / `git push github` přímo.
   Podman nepotřebuje, takže zůstává v kontejneru.
 - První krok QES jobů („Nástroje runneru“) doplní na hostu `node`, `npm`, `yarn`, `make`,
   `qpdf` a `poppler-utils`; v kontejneru i na GitHubu je to no-op.
-- Runner hostuje Fedora se SELinuxem, takže build jede s `--network=host` (resolver hostu)
-  a bind mounty mají `:z`; jinak kontejner checkout nepřečte (`Gemfile not found`).
-- Když netavark předá kontejnerům resolver, který jim neodpovídá, nastav v repo proměnných
-  `CI_QES_DNS` (např. `1.1.1.1`) — `QES_DNS`/`--dns` ho dostane do testovacích kontejnerů.
-  Testy resolvují reálně (druhý CRL distribution point v testovací PKI, `example.com` v `ltv_spec`).
+- Runner hostuje Fedora se SELinuxem, takže bind mounty testovacích kontejnerů mají `:z`;
+  jinak kontejner checkout nepřečte (`Gemfile not found`).
+- Testy resolvují reálně: testovací PKI má druhý CRL distribution point na staging host
+  (`scripts/make_test_pki_crl.py`) a `ltv_spec` ověřuje `example.com`. Staging je pro CI
+  povolený, produkce (`dokulachtan`) ne.
 
 ## E2E a manuální testy
 
