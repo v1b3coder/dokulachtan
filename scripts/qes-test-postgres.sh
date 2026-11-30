@@ -41,7 +41,7 @@ for _ in $(seq 1 60); do
 done
 
 echo "== RSpec (celá sada, Postgres 18) =="
-podman run --rm --network "$NET" -v "$PWD/$REPO:/app" -v "$PWD/test:/qes-test:ro" -w /app \
+podman run --rm --network "$NET" -v "$PWD/$REPO:/app:z" -v "$PWD/test:/qes-test:ro,z" -w /app \
   -e RAILS_ENV=test -e BUNDLE_WITHOUT= -e BUNDLE_GEMFILE=/app/Gemfile \
   -e PRIMARY_DATABASE_URL="$DB_URL" -e SCHEMA=/app/tmp/qes-test-schema-postgres.rb \
   -e HOME=/tmp -e TZ=UTC -e QES_TEST_DIR=/qes-test \

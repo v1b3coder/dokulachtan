@@ -90,10 +90,10 @@ def start_app() -> None:
     OUT.chmod(0o777)
     podman(
         "run", "-d", "--name", CONTAINER, "--network=host",
-        "-v", f"{ROOT / 'vendor' / 'docuseal'}:/app",
-        "-v", f"{ROOT / 'test'}:/qes-test:ro",
-        "-v", f"{ROOT / 'test' / 'out'}:/qes-out",
-        "-v", f"{ROOT / 'scripts'}:/qes-scripts:ro",
+        "-v", f"{ROOT / 'vendor' / 'docuseal'}:/app:z",
+        "-v", f"{ROOT / 'test'}:/qes-test:ro,z",
+        "-v", f"{ROOT / 'test' / 'out'}:/qes-out:z",
+        "-v", f"{ROOT / 'scripts'}:/qes-scripts:ro,z",
         "-e", "RAILS_ENV=production",
         "-e", "SECRET_KEY_BASE=qes-e2e-secret-key-base-0123456789abcdef",
         "-e", f"PORT={PORT}",
