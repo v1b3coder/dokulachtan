@@ -71,6 +71,15 @@ Pro jeden remote použij `git push origin` / `git push github` přímo.
   `zapstore` job pak publikuje release delegovaným klíčem (jen na GitHubu).
 - Reporty se ukládají jako artefakty (14 dní), ne do gitu.
 - Fork se checkoutuje na pin, ne na head větve.
+- Kde joby běží: `runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}`. Na GitHubu
+  proměnná není → `ubuntu-latest` s předinstalovaným Podmanem. Interní Gitea runner má
+  Podman jen v **host mode** labelu (`linux`), protože job container Podman spustit
+  neumí (chybí `/dev/fuse` a `/dev/net/tun`, seccomp blokuje mount namespace). Job `app`
+  Podman nepotřebuje, takže zůstává v kontejneru.
+- První krok QES jobů („Nástroje runneru“) doplní na hostu `node`, `npm`, `yarn`, `make`,
+  `qpdf` a `poppler-utils`; v kontejneru i na GitHubu je to no-op.
+- Runner hostuje Fedora se SELinuxem, takže build jede s `--network=host` (resolver hostu)
+  a bind mounty mají `:z`; jinak kontejner checkout nepřečte (`Gemfile not found`).
 
 ## E2E a manuální testy
 
