@@ -1,8 +1,15 @@
 name: QES tests
 
-# GitHub-hosted runner: Podman 4.9.3 + Buildah jsou předinstalované, takže
-# Makefile cílům stačí `podman` beze změny. `workflow_call` s `full: true`
-# používá release, aby se APK nevydalo bez zelené celé sady.
+# Kde joby běží: `runs-on` se řídí proměnnou `vars.CI_RUNNER_LABEL`. Na GitHubu
+# není nastavená → `ubuntu-latest` (Podman 4.9.3 + Buildah předinstalované, takže
+# Makefile cílům stačí `podman` beze změny). Na interní Gitee míří na label
+# s **host mode** (`linux`), protože job containery runneru podman mít nemůžou
+# (chybí /dev/fuse a /dev/net/tun, seccomp blokuje mount namespace, overlay-on-
+# overlay nejde) — host mode volá podman přímo na runneru.
+# Host mode nemá node/make/qpdf, proto první krok „Nástroje runneru“; v kontejneru
+# i na GitHubu je to no-op. Job `app` podman nepotřebuje, takže zůstává v kontejneru.
+# `workflow_call` s `full: true` používá release, aby se APK nevydalo bez zelené
+# celé sady.
 
 on:
   push:
@@ -32,9 +39,15 @@ env:
 jobs:
   t0:
     name: T0 QES + JS
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 25
     steps:
+      - name: Nástroje runneru
+        run: |
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
+          if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
+          else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -45,8 +58,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: yarn
           cache-dependency-path: vendor/docuseal/yarn.lock
-      - working-directory: vendor/docuseal
-        run: yarn install --frozen-lockfile --prefer-offline
+      # `make fork-deps`: host mode runneru nemá yarn, cíl si vypomůže `npx yarn`.
+      - run: make fork-deps
       - run: make test-t0
       - uses: actions/upload-artifact@v4
         if: always()
@@ -57,9 +70,15 @@ jobs:
 
   t1:
     name: T1 bez system
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 25
     steps:
+      - name: Nástroje runneru
+        run: |
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
+          if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
+          else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -91,9 +110,15 @@ jobs:
   t2:
     name: T2 celá sada
     if: inputs.full || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci/full')
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
+      - name: Nástroje runneru
+        run: |
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
+          if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
+          else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -110,9 +135,15 @@ jobs:
   postgres:
     name: T3 Postgres 18
     if: inputs.full || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 45
     steps:
+      - name: Nástroje runneru
+        run: |
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
+          if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
+          else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -129,9 +160,15 @@ jobs:
   negative:
     name: Negativní scénáře N1–N17
     if: inputs.full || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
+      - name: Nástroje runneru
+        run: |
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
+          if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
+          else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
@@ -153,16 +190,21 @@ jobs:
   e2e:
     name: E2E podpis + validace
     if: inputs.full || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 35
     steps:
+      - name: Nástroje runneru
+        run: |
+          command -v node >/dev/null && command -v make >/dev/null && command -v qpdf >/dev/null && exit 0
+          SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO=sudo
+          if command -v dnf >/dev/null; then $SUDO dnf -y -q install nodejs npm make qpdf poppler-utils
+          else $SUDO apt-get update -qq && $SUDO apt-get install -y -qq --no-install-recommends make qpdf poppler-utils; fi
       - uses: actions/checkout@v4
       - name: Fork na pinu
         env:
           FORK_SETUP_REV: '1'
         run: ./scripts/fork-setup.sh
-      - name: Nástroje pro nezávislou validaci PDF
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qpdf poppler-utils
+      # qpdf + pdfsig (poppler-utils) dodává krok „Nástroje runneru“ výše.
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
