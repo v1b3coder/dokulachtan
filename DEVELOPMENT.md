@@ -80,6 +80,9 @@ Pro jeden remote použij `git push origin` / `git push github` přímo.
   `qpdf` a `poppler-utils`; v kontejneru i na GitHubu je to no-op.
 - Runner hostuje Fedora se SELinuxem, takže build jede s `--network=host` (resolver hostu)
   a bind mounty mají `:z`; jinak kontejner checkout nepřečte (`Gemfile not found`).
+- Když netavark předá kontejnerům resolver, který jim neodpovídá, nastav v repo proměnných
+  `CI_QES_DNS` (např. `1.1.1.1`) — `QES_DNS`/`--dns` ho dostane do testovacích kontejnerů.
+  Testy resolvují reálně (druhý CRL distribution point v testovací PKI, `example.com` v `ltv_spec`).
 
 ## E2E a manuální testy
 
