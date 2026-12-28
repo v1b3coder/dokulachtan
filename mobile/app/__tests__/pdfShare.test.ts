@@ -10,6 +10,7 @@ import {
   sharePdf as nativeSharePdf,
 } from '../modules/dokulachtan-share';
 import {
+  basename,
   downloadPdf,
   isPickerCancelled,
   loadSaveFolder,
@@ -143,6 +144,31 @@ describe('pdfShare', () => {
       expect.any(File),
       expect.objectContaining({ idempotent: true, signal: expect.anything() }),
     );
+  });
+
+  it.each([
+    ['../../files/evil-signed.pdf', 'evil-signed.pdf'],
+    ['..\\..\\files\\evil-signed.pdf', 'evil-signed.pdf'],
+    ['dir/sub/contract-signed.pdf', 'contract-signed.pdf'],
+    ['..', 'document'],
+    ['', 'document'],
+  ])('basename strips path components from %p', (input, expected) => {
+    expect(basename(input)).toBe(expected);
+  });
+
+  it('strips path components from the download filename', async () => {
+    const downloaded = file('file:///cache/evil-signed.pdf');
+
+    downloadFileAsync.mockResolvedValue(downloaded);
+
+    await downloadPdf('https://server/file/x.pdf', '../../files/evil-signed.pdf');
+
+    expect(downloadFileAsync).toHaveBeenCalledWith(
+      'https://server/file/x.pdf',
+      expect.any(File),
+      expect.objectContaining({ idempotent: true }),
+    );
+    expect((downloadFileAsync.mock.calls[0][1] as File).uri).toBe('evil-signed.pdf');
   });
 
   it('maps a failed download to download_failed', async () => {

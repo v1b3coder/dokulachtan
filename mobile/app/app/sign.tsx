@@ -13,6 +13,7 @@ import { levelLabel } from '../src/lib/level';
 import { PdfApi, PdfApiError, loadPdfApiSettings } from '../src/lib/pdfApi';
 import {
   PdfActionError,
+  basename,
   downloadPdf,
   isPickerCancelled,
   loadSaveFolder,
@@ -538,7 +539,7 @@ export default function SignScreen() {
     }
 
     const url = await (await pdfApi()).documentUrl(session.submitter_id);
-    const name = `${(session?.document_name ?? 'document').replace(/\.pdf$/i, '')}-signed.pdf`;
+    const name = `${basename(session?.document_name ?? 'document').replace(/\.pdf$/i, '')}-signed.pdf`;
     const file = await downloadPdf(url, name);
 
     // Konzistenční kontrola: otisk, který server označil za podepsaný, a reviewed

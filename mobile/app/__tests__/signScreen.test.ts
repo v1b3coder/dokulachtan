@@ -274,6 +274,24 @@ it.each([false, true])('recovers an already completed submission (reopen: %s) an
   await act(async () => screen.unmount());
 });
 
+it('strips path components from a hostile document_name before downloading', async () => {
+  jest.mocked(QesApi.prototype.getSession).mockResolvedValue({
+    state: 'app_opened', session_id: 1, submitter_id: 42, provider: 'app', document_name: '../../files/evil', signer_name: 'Signer',
+    hash_algorithm: 'sha256', level_required: 'ades', requires_certificate: true, server_url: 'https://server', expires_at: null,
+  });
+  const documentsResponse = new Response(JSON.stringify({ documents: [{ name: 'evil', url: 'https://server/final.pdf' }] }));
+  Object.defineProperty(documentsResponse, 'url', { value: 'https://server/api/submitters/42' });
+  jest.spyOn(global, 'fetch').mockResolvedValueOnce(documentsResponse);
+  jest.spyOn(QesApi.prototype, 'completeSubmission')
+    .mockResolvedValue({ state: 'completed', submitter_id: 42, completed: true });
+  let screen: ReturnType<typeof create>;
+  await act(async () => { screen = create(React.createElement(SignScreen)); });
+  await signOnScreen(screen);
+  await act(async () => { await screen.root.findByProps({ title: 'Sdílet' }).props.onPress(); });
+  expect(downloadPdf).toHaveBeenCalledWith('https://server/final.pdf', 'evil-signed.pdf');
+  await act(async () => screen.unmount());
+});
+
 it('refuses to save a completed PDF without the server hash', async () => {
   jest.mocked(QesApi.prototype.getSession).mockResolvedValue({
     state: 'completed', session_id: 1, submitter_id: 42, level: 'ades', document_digest: 'digest', signed_pdf_sha256: 'hash',

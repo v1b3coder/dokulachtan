@@ -105,13 +105,22 @@ export async function rememberSaveFolder(
   await storage.setItem(SAVE_FOLDER_KEY, JSON.stringify(folder));
 }
 
+// Server-controlled jméno souboru (document_name) nesmí určovat cestu: bereme
+// jen poslední segment za `/` nebo `\` (basename) a `.`/`..`/prázdné jméno
+// nahradíme fallbackem, aby `Paths.join` nemohl vyskočit z cache (CWE-22).
+export function basename(fileName: string, fallback = 'document'): string {
+  const name = fileName.replace(/^.*[\\/]/, '').trim();
+
+  return name && name !== '.' && name !== '..' ? name : fallback;
+}
+
 export async function downloadPdf(url: string, fileName: string): Promise<File> {
   // Finální PDF s DSS/CRL se stahuje nativně; strop platí i pro samotný přenos.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HEAVY_TIMEOUT_MS);
 
   try {
-    const file = await File.downloadFileAsync(url, new File(Paths.cache, fileName), {
+    const file = await File.downloadFileAsync(url, new File(Paths.cache, basename(fileName)), {
       idempotent: true,
       signal: controller.signal,
     });
@@ -204,19 +213,21 @@ export async function savePdf(
   fileName: string,
   options: { folder?: SaveFolder | null; chooseFolder?: boolean } = {},
 ): Promise<SavedPdf> {
+  const name = basename(fileName);
+
   try {
     if (Platform.OS !== 'android') {
       // `pickDirectoryAsync` je v typování deklarované nad třídou z
       // `ExpoFileSystem.types`, ale vrací stejnou instanci `Directory` jako export.
       const picked = await Directory.pickDirectoryAsync(options.folder?.uri);
       const directory = picked as unknown as Directory;
-      const target = directory.createFile(fileName, 'application/pdf');
+      const target = directory.createFile(name, 'application/pdf');
 
       await target.write(await file.bytes());
 
       return {
         uri: target.uri,
-        label: `${directory.name}/${fileName}`,
+        label: `${directory.name}/${name}`,
         folder: { uri: directory.uri, label: directory.name },
       };
     }
@@ -224,19 +235,19 @@ export async function savePdf(
     if (options.chooseFolder) {
       const folder = await pickAndroidFolder(options.folder ?? null);
 
-      return await saveToAndroidFolder(file, fileName, folder);
+      return await saveToAndroidFolder(file, name, folder);
     }
 
     if (options.folder) {
       try {
-        return await saveToAndroidFolder(file, fileName, options.folder);
+        return await saveToAndroidFolder(file, name, options.folder);
       } catch {
         // Zapamatovaná složka už neplatí (odebraná permission) → výchozí Downloads.
-        return { ...(await saveDefault(file, fileName)), folder: null };
+        return { ...(await saveDefault(file, name)), folder: null };
       }
     }
 
-    return { ...(await saveDefault(file, fileName)), folder: null };
+    return { ...(await saveDefault(file, name)), folder: null };
   } catch (err) {
     if (err instanceof SaveCancelled || isPickerCancelled(err)) {
       throw err;
