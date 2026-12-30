@@ -14,7 +14,7 @@ make qes-test-assets        # zkopíruje buildnuté assety z produkčního image
 
 | Image | Dockerfile | Obsah |
 |---|---|---|
-| `dokulachtan-qes-test` | `test/qes/Dockerfile` | `docuseal:latest` + dev/test gemy (Ruby 4.0.5, `libpdfium.so` z image) |
+| `dokulachtan-qes-test` | `test/qes/Dockerfile` | `docuseal:$(QES_DOCUSEAL_VERSION)` + dev/test gemy (Ruby 4.0.9, `libpdfium.so` z image) |
 | `dokulachtan-qes-system-test` | `test/qes/Dockerfile.system` | totéž + `chromium` (capybara/cuprite pro `spec/system`) |
 
 Produkční image má `BUNDLE_WITHOUT=[:development, :test]`, proto se dev/test gemy doinstalovávají

@@ -8,8 +8,9 @@
 #
 # Bez tohoto image by `bundle exec rspec` v image nešlo (BUNDLE_WITHOUT=development:test).
 # Pin na 3.3.6: Ruby 4.0.9 odpovídá forku (vendor/docuseal.rev); při bumpu pinu
-# forku posuň i tenhle tag.
-FROM docker.io/docuseal/docuseal:3.3.6
+# forku posuň QES_DOCUSEAL_VERSION v Makefile (build arg + assety pro spec/system).
+ARG DOCUSEAL_VERSION=3.3.6
+FROM docker.io/docuseal/docuseal:${DOCUSEAL_VERSION}
 
 USER root
 

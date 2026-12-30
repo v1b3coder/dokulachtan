@@ -94,6 +94,10 @@ fork-setup: ## Klon forku + remote upstream + větev dokulachtan (pin z vendor/d
 # Test image (dev/test gemy nad produkčním image): test/qes/Dockerfile
 # System image (navíc chromium pro spec/system): test/qes/Dockerfile.system
 QES_REPO := vendor/docuseal
+# Verze DocuSeal image musí odpovídat bázi forku (vendor/docuseal.rev / test/qes/Dockerfile);
+# z téhož image se kopírují assety pro spec/system, jinak se JS a markup forku rozjedou.
+QES_DOCUSEAL_VERSION ?= 3.3.6
+QES_DOCUSEAL_IMAGE ?= docker.io/docuseal/docuseal:$(QES_DOCUSEAL_VERSION)
 QES_IMAGE ?= dokulachtan-qes-test
 QES_SYSTEM_IMAGE ?= dokulachtan-qes-system-test
 QES_CONTAINER ?= podman
@@ -113,7 +117,7 @@ test/out:
 	mkdir -p $@
 
 qes-test-image: ## postaví QES test image (dev/test gemy, bez Chromia)
-	$(QES_BUILD) -t $(QES_IMAGE) -f test/qes/Dockerfile .
+	$(QES_BUILD) --build-arg DOCUSEAL_VERSION=$(QES_DOCUSEAL_VERSION) -t $(QES_IMAGE) -f test/qes/Dockerfile .
 
 qes-test-system-image: qes-test-image ## postaví system image (test image + Chromium)
 	$(QES_BUILD) -t $(QES_SYSTEM_IMAGE) -f test/qes/Dockerfile.system .
@@ -121,7 +125,7 @@ qes-test-system-image: qes-test-image ## postaví system image (test image + Chr
 qes-test-images: qes-test-image qes-test-system-image ## postaví oba image (test + system)
 
 qes-test-assets: ## zkopíruje buildnuté assety z produkčního image do forku (public/packs-test, gitignored)
-	$(QES_CONTAINER) run --rm docker.io/docuseal/docuseal:latest tar -C /app/public -cf - packs \
+	$(QES_CONTAINER) run --rm $(QES_DOCUSEAL_IMAGE) tar -C /app/public -cf - packs \
 		| tar -C $(QES_REPO)/public -xf -
 	rm -rf $(QES_REPO)/public/packs-test
 	cp -r $(QES_REPO)/public/packs $(QES_REPO)/public/packs-test

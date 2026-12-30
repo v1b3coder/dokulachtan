@@ -65,7 +65,7 @@ T1/T2/T3 pouští **upstream DocuSeal specy**, ne jen QES. T0 je QES-only (+ 2 u
 | Server deploy artefakt (`fly deploy`, Docker image, `assets:precompile`) | **ne** — testy jedou v produkčním image + dev/test gemy |
 | Linters (Rubocop, Erlblint, ESLint, Brakeman) | **ne** — nejsou v `qes.yml` |
 | Staging/live, EU DSS, reálná čtečka | **ne** — F4, mimo CI |
-| Fork JS bundle v browseru | **ne** — system specy používají `public/packs` z `docuseal:latest`; fork JS kryje T0 `node --test` + compile test |
+| Fork JS bundle v browseru | **ne** — system specy používají `public/packs` z image pinutého na verzi báze forku (`QES_DOCUSEAL_VERSION`); fork JS kryje T0 `node --test` + compile test |
 
 ## CI mapping
 

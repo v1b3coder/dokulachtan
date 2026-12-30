@@ -1,6 +1,6 @@
 # System-test image: QES test image + chromium pro capybara/cuprite (spec/system/*).
 # Assety (public/packs-test) se do repa kopírují z produkčního image:
-#   podman run --rm docker.io/docuseal/docuseal:latest tar -C /app/public -cf - packs \
+#   podman run --rm docker.io/docuseal/docuseal:3.3.6 tar -C /app/public -cf - packs \
 #     | tar -C vendor/docuseal/public -xf - && cp -r public/packs public/packs-test
 FROM dokulachtan-qes-test
 
